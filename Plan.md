@@ -33,7 +33,7 @@
 
 | Блок | Настройка |
 | --- | --- |
-| SYS | Debug: **Serial Wire** (освобождает PA15, PB3, PB4) |
+| SYS | Debug: **Serial Wire** |
 | RCC | HSE Crystal, SYSCLK 72 МГц |
 | TIM3 CH1–CH4 | PWM, PSC 0, ARR 3599 (20 кГц) |
 | TIM1 CH1 | PWM, PSC 71, ARR 19999 (50 Гц) |
