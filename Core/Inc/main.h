@@ -66,6 +66,8 @@ void Error_Handler(void);
 #define LOG_TX_GPIO_Port GPIOA
 #define LOG_RX_Pin GPIO_PIN_3
 #define LOG_RX_GPIO_Port GPIOA
+#define BATTERY_LVL_Pin GPIO_PIN_4
+#define BATTERY_LVL_GPIO_Port GPIOA
 #define IR_LEFT_Pin GPIO_PIN_5
 #define IR_LEFT_GPIO_Port GPIOA
 #define L_MOTOR_IN1_Pin GPIO_PIN_6

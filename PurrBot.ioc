@@ -1,7 +1,11 @@
 #MicroXplorer Configuration settings - do not modify
+ADC1.Channel-5\#ChannelRegularConversion=ADC_CHANNEL_4
 ADC1.ContinuousConvMode=DISABLE
-ADC1.EnableRegularConversion=DISABLE
-ADC1.IPParameters=master,ContinuousConvMode,EnableRegularConversion
+ADC1.EnableRegularConversion=ENABLE
+ADC1.IPParameters=master,ContinuousConvMode,EnableRegularConversion,Rank-5\#ChannelRegularConversion,Channel-5\#ChannelRegularConversion,SamplingTime-5\#ChannelRegularConversion,NbrOfConversionFlag
+ADC1.NbrOfConversionFlag=1
+ADC1.Rank-5\#ChannelRegularConversion=1
+ADC1.SamplingTime-5\#ChannelRegularConversion=ADC_SAMPLETIME_239CYCLES_5
 ADC1.master=1
 CAD.formats=
 CAD.pinconfig=
@@ -109,6 +113,8 @@ PA3.GPIOParameters=GPIO_Label
 PA3.GPIO_Label=LOG_RX
 PA3.Mode=Asynchronous
 PA3.Signal=USART2_RX
+PA4.GPIOParameters=GPIO_Label
+PA4.GPIO_Label=BATTERY_LVL
 PA4.Signal=ADCx_IN4
 PA5.GPIOParameters=GPIO_PuPd,GPIO_Label
 PA5.GPIO_Label=IR_LEFT
