@@ -47,6 +47,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     App/Src/app.c
     App/Src/buzzer.c
+    App/Src/inputs.c
     App/Src/log.c
     App/Src/motors.c
 )

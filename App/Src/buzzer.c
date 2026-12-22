@@ -1,46 +1,72 @@
 #include "buzzer.h"
 
-#include <stdbool.h>
+#include <stddef.h>
 
 #include "tim.h"
 
-#define BEEP_HZ  4000u /* большинство пьезо громче всего около 4 кГц */
-#define BEEP_MS  70u
-#define PAUSE_MS 60u
+/* Нота: частота в Гц (0 — пауза) и длительность. {0, 0} — конец. */
+typedef struct {
+    uint16_t hz;
+    uint16_t ms;
+} note_t;
 
-/* Шаги «Пи-Пи»: звук, пауза, звук. */
-static const uint16_t steps_ms[] = {BEEP_MS, PAUSE_MS, BEEP_MS};
-#define STEPS (sizeof steps_ms / sizeof steps_ms[0])
+static const note_t squeak[] = {{4000, 70}, {0, 60}, {4000, 70}, {0, 0}};
+static const note_t surprised[] = {{3000, 60}, {4500, 140}, {0, 0}};
+static const note_t scared[] = {{5000, 40}, {0, 30}, {5000, 40}, {0, 30},
+                                {5000, 40}, {0, 30}, {3500, 150}, {0, 0}};
+static const note_t happy[] = {{3000, 70}, {0, 30}, {3600, 70}, {0, 30},
+                               {4300, 110}, {0, 0}};
 
-static uint32_t step = STEPS; /* STEPS — молчим */
-static uint32_t step_start;
+static const note_t *const sounds[SOUND_COUNT] = {
+    [SOUND_SQUEAK] = squeak,
+    [SOUND_SURPRISED] = surprised,
+    [SOUND_SCARED] = scared,
+    [SOUND_HAPPY] = happy,
+};
 
-static void tone(bool on)
+static const note_t *note; /* NULL — молчим */
+static uint32_t note_start;
+
+static void tone(uint16_t hz)
 {
-    uint32_t half = (__HAL_TIM_GET_AUTORELOAD(&htim2) + 1u) / 2u;
-    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, on ? half : 0u);
+    if (hz == 0) {
+        __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, 0u);
+        return;
+    }
+    uint32_t period = 1000000u / hz;
+    __HAL_TIM_SET_AUTORELOAD(&htim2, period - 1u);
+    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, period / 2u);
+    /* Иначе при уменьшении периода счётчик может убежать до 65535. */
+    __HAL_TIM_SET_COUNTER(&htim2, 0u);
 }
 
 void buzzer_init(void)
 {
-    __HAL_TIM_SET_AUTORELOAD(&htim2, 1000000u / BEEP_HZ - 1u);
-    tone(false);
+    tone(0);
     HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
 }
 
-void buzzer_squeak(void)
+void buzzer_play(sound_t sound)
 {
-    step = 0;
-    step_start = HAL_GetTick();
-    tone(true);
+    note = sounds[sound];
+    note_start = HAL_GetTick();
+    tone(note->hz);
+}
+
+bool buzzer_busy(void)
+{
+    return note != NULL;
 }
 
 void buzzer_update(void)
 {
-    if (step >= STEPS || HAL_GetTick() - step_start < steps_ms[step]) {
+    if (note == NULL || HAL_GetTick() - note_start < note->ms) {
         return;
     }
-    step++;
-    step_start = HAL_GetTick();
-    tone(step < STEPS && (step % 2u) == 0u); /* чётные шаги — звук */
+    note++;
+    note_start = HAL_GetTick();
+    tone(note->hz);
+    if (note->ms == 0) {
+        note = NULL;
+    }
 }
