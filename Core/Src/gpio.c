@@ -53,6 +53,9 @@ void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(ONBOARD_LED_GPIO_Port, ONBOARD_LED_Pin, GPIO_PIN_SET);
 
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(MOTORS_EEP_GPIO_Port, MOTORS_EEP_Pin, GPIO_PIN_RESET);
+
   /*Configure GPIO pin : ONBOARD_LED_Pin */
   GPIO_InitStruct.Pin = ONBOARD_LED_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
@@ -63,17 +66,26 @@ void MX_GPIO_Init(void)
   /*Configure GPIO pin : L_WHEEL_SPD_Pin */
   GPIO_InitStruct.Pin = L_WHEEL_SPD_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(L_WHEEL_SPD_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : MOTORS_EEP_Pin MOTORS_ULT_Pin */
-  GPIO_InitStruct.Pin = MOTORS_EEP_Pin|MOTORS_ULT_Pin;
+  /*Configure GPIO pin : IR_LEFT_Pin */
+  GPIO_InitStruct.Pin = IR_LEFT_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(IR_LEFT_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : L_BUMP_Pin R_BUMP_Pin */
-  GPIO_InitStruct.Pin = L_BUMP_Pin|R_BUMP_Pin;
+  /*Configure GPIO pin : MOTORS_EEP_Pin */
+  GPIO_InitStruct.Pin = MOTORS_EEP_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  HAL_GPIO_Init(MOTORS_EEP_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : MOTORS_ULT_Pin L_BUMP_Pin R_BUMP_Pin IR_CENTER_Pin
+                           IR_RIGHT_Pin */
+  GPIO_InitStruct.Pin = MOTORS_ULT_Pin|L_BUMP_Pin|R_BUMP_Pin|IR_CENTER_Pin
+                          |IR_RIGHT_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
@@ -84,8 +96,8 @@ void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(REMOTE_D0_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : REMOTE_D1_Pin REMOTE_D2_Pin REMOTE_D3_Pin */
-  GPIO_InitStruct.Pin = REMOTE_D1_Pin|REMOTE_D2_Pin|REMOTE_D3_Pin;
+  /*Configure GPIO pins : REMOTE_D1_Pin REMOTE_D2_Pin PIR_Pin REMOTE_D3_Pin */
+  GPIO_InitStruct.Pin = REMOTE_D1_Pin|REMOTE_D2_Pin|PIR_Pin|REMOTE_D3_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
@@ -93,8 +105,15 @@ void MX_GPIO_Init(void)
   /*Configure GPIO pin : R_WHEEL_SPD_Pin */
   GPIO_InitStruct.Pin = R_WHEEL_SPD_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(R_WHEEL_SPD_GPIO_Port, &GPIO_InitStruct);
+
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI0_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+
+  HAL_NVIC_SetPriority(EXTI9_5_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
 
 }
 

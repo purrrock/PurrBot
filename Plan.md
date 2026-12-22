@@ -38,7 +38,7 @@
 | TIM3 CH1–CH4 | PWM, PSC 0, ARR 3599 (20 кГц) |
 | TIM1 CH1 | PWM, PSC 71, ARR 19999 (50 Гц) |
 | EXTI PA0, PB6 | по фронту, для щелевых датчиков |
-| USART1 / USART2 | 115200 8N1 (USART2 — только TX) |
+| USART1 / USART2 | 115200 8N1 |
 | I2C2 | 400 кГц |
 | ADC1 IN4 | sampling 239.5 cycles |
 | IWDG | около 1 с |

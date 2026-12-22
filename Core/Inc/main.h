@@ -61,12 +61,13 @@ void Error_Handler(void);
 #define ONBOARD_LED_GPIO_Port GPIOC
 #define L_WHEEL_SPD_Pin GPIO_PIN_0
 #define L_WHEEL_SPD_GPIO_Port GPIOA
+#define L_WHEEL_SPD_EXTI_IRQn EXTI0_IRQn
 #define LOG_TX_Pin GPIO_PIN_2
 #define LOG_TX_GPIO_Port GPIOA
 #define LOG_RX_Pin GPIO_PIN_3
 #define LOG_RX_GPIO_Port GPIOA
-#define BATTERY_LVL_Pin GPIO_PIN_4
-#define BATTERY_LVL_GPIO_Port GPIOA
+#define IR_LEFT_Pin GPIO_PIN_5
+#define IR_LEFT_GPIO_Port GPIOA
 #define L_MOTOR_IN1_Pin GPIO_PIN_6
 #define L_MOTOR_IN1_GPIO_Port GPIOA
 #define L_MOTOR_IN2_Pin GPIO_PIN_7
@@ -77,8 +78,8 @@ void Error_Handler(void);
 #define R_MOTOR_IN4_GPIO_Port GPIOB
 #define GY_SCL_Pin GPIO_PIN_10
 #define GY_SCL_GPIO_Port GPIOB
-#define GY_SCA_Pin GPIO_PIN_11
-#define GY_SCA_GPIO_Port GPIOB
+#define GY_SDA_Pin GPIO_PIN_11
+#define GY_SDA_GPIO_Port GPIOB
 #define MOTORS_EEP_Pin GPIO_PIN_12
 #define MOTORS_EEP_GPIO_Port GPIOB
 #define MOTORS_ULT_Pin GPIO_PIN_13
@@ -99,8 +100,15 @@ void Error_Handler(void);
 #define REMOTE_D1_GPIO_Port GPIOB
 #define REMOTE_D2_Pin GPIO_PIN_4
 #define REMOTE_D2_GPIO_Port GPIOB
+#define IR_CENTER_Pin GPIO_PIN_5
+#define IR_CENTER_GPIO_Port GPIOB
 #define R_WHEEL_SPD_Pin GPIO_PIN_6
 #define R_WHEEL_SPD_GPIO_Port GPIOB
+#define R_WHEEL_SPD_EXTI_IRQn EXTI9_5_IRQn
+#define IR_RIGHT_Pin GPIO_PIN_7
+#define IR_RIGHT_GPIO_Port GPIOB
+#define PIR_Pin GPIO_PIN_8
+#define PIR_GPIO_Port GPIOB
 #define REMOTE_D3_Pin GPIO_PIN_9
 #define REMOTE_D3_GPIO_Port GPIOB
 

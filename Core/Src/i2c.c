@@ -71,7 +71,7 @@ void HAL_I2C_MspInit(I2C_HandleTypeDef* i2cHandle)
     PB10     ------> I2C2_SCL
     PB11     ------> I2C2_SDA
     */
-    GPIO_InitStruct.Pin = GY_SCL_Pin|GY_SCA_Pin;
+    GPIO_InitStruct.Pin = GY_SCL_Pin|GY_SDA_Pin;
     GPIO_InitStruct.Mode = GPIO_MODE_AF_OD;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
@@ -101,7 +101,7 @@ void HAL_I2C_MspDeInit(I2C_HandleTypeDef* i2cHandle)
     */
     HAL_GPIO_DeInit(GY_SCL_GPIO_Port, GY_SCL_Pin);
 
-    HAL_GPIO_DeInit(GY_SCA_GPIO_Port, GY_SCA_Pin);
+    HAL_GPIO_DeInit(GY_SDA_GPIO_Port, GY_SDA_Pin);
 
   /* USER CODE BEGIN I2C2_MspDeInit 1 */
 
