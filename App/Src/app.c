@@ -1,4 +1,4 @@
-/* Управление из терминала и с пульта, реакция на бампер, звуки. */
+/* Управление из терминала и с пульта, реакция на бампер и PIR, звуки. */
 #include "app.h"
 
 #include <stdbool.h>
@@ -22,6 +22,9 @@
 #define BUMP_PAUSE_MS      200u
 #define BUMP_BACK_MS       500u
 #define BUMP_TURN_MS       400u
+/* SR602 не слушаем после включения и сразу после остановки. */
+#define PIR_WARMUP_MS      10000u
+#define PIR_QUIET_MS       5000u
 
 static int16_t speed = 600;
 static bool driving;
@@ -34,6 +37,7 @@ static bool bump_left, bump_right;
 static bool remote_locked = true;
 static int remote_left, remote_right;
 static uint32_t last_command;
+static uint32_t last_stop;
 static uint32_t last_blink;
 static bool muted;
 static uint32_t last_squeak;
@@ -51,6 +55,9 @@ static void drive(int left_dir, int right_dir)
 static void stop(const char *reason)
 {
     motors_stop();
+    if (driving) {
+        last_stop = HAL_GetTick();
+    }
     driving = false;
     bump_phase = BUMP_IDLE;
     remote_locked = true;
@@ -121,6 +128,28 @@ static void update_bumper(uint32_t pressed, uint32_t now)
     };
     if (bump_phase != BUMP_IDLE && now - bump_start >= duration[bump_phase]) {
         bump_next(now);
+    }
+}
+
+/*
+ * Движение кота (или человека) рядом. На ходу датчик видит движение самого
+ * робота, поэтому реагируем только когда стоим.
+ */
+static void update_pir(uint32_t pressed)
+{
+    uint32_t now = HAL_GetTick();
+
+    if (!(pressed & IN_BIT(IN_PIR))) {
+        return;
+    }
+    if (driving || bump_phase != BUMP_IDLE || now < PIR_WARMUP_MS
+        || now - last_stop < PIR_QUIET_MS) {
+        log_printf("pir: ignored\r\n");
+        return;
+    }
+    log_printf("pir: motion\r\n");
+    if (!muted && !buzzer_busy()) {
+        buzzer_play(SOUND_SURPRISED);
     }
 }
 
@@ -264,6 +293,7 @@ void app_loop(void)
     if (driving && source == SRC_TERMINAL && HAL_GetTick() - last_command >= COMMAND_TIMEOUT_MS) {
         stop("timeout");
     }
+    update_pir(pressed);
 
     if (!muted && !buzzer_busy() && now - last_squeak >= squeak_delay) {
         last_squeak = now;

@@ -25,6 +25,7 @@ static const config_t config[IN_COUNT] = {
     [IN_REMOTE_D1]  = {REMOTE_D1_GPIO_Port, REMOTE_D1_Pin, GPIO_PIN_SET, REMOTE_DEBOUNCE_MS, "remote D1"},
     [IN_REMOTE_D2]  = {REMOTE_D2_GPIO_Port, REMOTE_D2_Pin, GPIO_PIN_SET, REMOTE_DEBOUNCE_MS, "remote D2"},
     [IN_REMOTE_D3]  = {REMOTE_D3_GPIO_Port, REMOTE_D3_Pin, GPIO_PIN_SET, REMOTE_DEBOUNCE_MS, "remote D3"},
+    [IN_PIR]        = {PIR_GPIO_Port, PIR_Pin, GPIO_PIN_SET, 0u, "pir"},
 };
 
 static struct {
