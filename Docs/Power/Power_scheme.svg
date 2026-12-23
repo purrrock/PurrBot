@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" font-family="Arial, sans-serif" font-size="15">
+<rect width="1200" height="660" fill="#fff"/>
+<text x="20" y="32" text-anchor="start" fill="#222" font-size="13">PurrBot — схема питания (2S)</text>
+<rect x="30" y="90" width="140" height="70" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="100.0" y="120.0" text-anchor="middle" font-weight="bold">18650 №1</text>
+<text x="100.0" y="140.0" text-anchor="middle">верхний</text>
+<rect x="30" y="230" width="140" height="70" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="100.0" y="260.0" text-anchor="middle" font-weight="bold">18650 №2</text>
+<text x="100.0" y="280.0" text-anchor="middle">нижний</text>
+<polyline points="100,160 100,230" fill="none" stroke="#1565c0" stroke-width="3"/>
+<circle cx="100" cy="195" r="5" fill="#1565c0"/>
+<rect x="260" y="90" width="150" height="210" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="335.0" y="190.0" text-anchor="middle" font-weight="bold">BMS 2S 20A</text>
+<text x="335.0" y="210.0" text-anchor="middle">с балансировкой</text>
+<polyline points="170,110 260,110" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<text x="252" y="102" text-anchor="end" fill="#222" font-size="13">8.4V</text>
+<polyline points="100,195 260,195" fill="none" stroke="#1565c0" stroke-width="3"/>
+<text x="252" y="187" text-anchor="end" fill="#222" font-size="13">4.2V</text>
+<polyline points="170,280 260,280" fill="none" stroke="#222" stroke-width="3"/>
+<text x="252" y="272" text-anchor="end" fill="#222" font-size="13">0V</text>
+<polyline points="410,120 470,120" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<text x="416" y="111" text-anchor="start" fill="#222" font-size="13">P+</text>
+<circle cx="470" cy="120" r="5" fill="#d32f2f"/>
+<rect x="510" y="95" width="110" height="50" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="565.0" y="115.0" text-anchor="middle" font-weight="bold">Предохр.</text>
+<text x="565.0" y="135.0" text-anchor="middle">7,5 А</text>
+<rect x="650" y="95" width="120" height="50" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="710.0" y="125.0" text-anchor="middle" font-weight="bold">Выключатель</text>
+<polyline points="470,120 510,120" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<polyline points="620,120 650,120" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<polyline points="770,120 1000,120" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<text x="785" y="111" text-anchor="start" fill="#d32f2f" font-size="13">VBAT 6–8,4 В</text>
+<polyline points="410,270 440,270 440,600 1000,600" fill="none" stroke="#222" stroke-width="3"/>
+<text x="416" y="261" text-anchor="start" fill="#222" font-size="13">P−</text>
+<text x="785" y="620" text-anchor="start" fill="#222" font-size="13">GND (общий)</text>
+<rect x="480" y="370" width="200" height="100" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="580.0" y="415.0" text-anchor="middle" font-weight="bold">Зарядка 2S Type-C</text>
+<text x="580.0" y="435.0" text-anchor="middle">IP2326, вход USB 5 В</text>
+<polyline points="470,120 470,400 480,400" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<text x="486" y="392" text-anchor="start" fill="#222" font-size="13">B+</text>
+<polyline points="480,440 440,440" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="440" cy="440" r="5" fill="#222"/>
+<text x="486" y="445" text-anchor="start" fill="#222" font-size="13">B−</text>
+<rect x="850" y="160" width="170" height="70" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="935.0" y="190.0" text-anchor="middle" font-weight="bold">DRV8833</text>
+<text x="935.0" y="210.0" text-anchor="middle">→ 2 мотора</text>
+<rect x="850" y="260" width="170" height="80" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="935.0" y="295.0" text-anchor="middle" font-weight="bold">DC-DC №1</text>
+<text x="935.0" y="315.0" text-anchor="middle">IP6505, 5 В</text>
+<rect x="850" y="370" width="170" height="80" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="935.0" y="405.0" text-anchor="middle" font-weight="bold">DC-DC №2</text>
+<text x="935.0" y="425.0" text-anchor="middle">IP6505, 5 В</text>
+<rect x="850" y="480" width="170" height="80" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="935.0" y="515.0" text-anchor="middle" font-weight="bold">Делитель</text>
+<text x="935.0" y="535.0" text-anchor="middle">100k / 33k + 100 нФ</text>
+<polyline points="800,120 800,500 850,500" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<circle cx="800" cy="120" r="5" fill="#d32f2f"/>
+<polyline points="800,180 850,180" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<circle cx="800" cy="180" r="5" fill="#d32f2f"/>
+<polyline points="800,280 850,280" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<circle cx="800" cy="280" r="5" fill="#d32f2f"/>
+<polyline points="800,390 850,390" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<circle cx="800" cy="390" r="5" fill="#d32f2f"/>
+<polyline points="850,210 830,210 830,600" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="830" cy="600" r="5" fill="#222"/>
+<polyline points="850,320 830,320 830,600" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="830" cy="600" r="5" fill="#222"/>
+<polyline points="850,430 830,430 830,600" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="830" cy="600" r="5" fill="#222"/>
+<polyline points="850,540 830,540 830,600" fill="none" stroke="#222" stroke-width="3"/>
+<circle cx="830" cy="600" r="5" fill="#222"/>
+<rect x="1070" y="240" width="110" height="60" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="1125.0" y="265.0" text-anchor="middle" font-weight="bold">Orange Pi</text>
+<text x="1125.0" y="285.0" text-anchor="middle">Zero 4</text>
+<rect x="1070" y="320" width="110" height="60" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="1125.0" y="345.0" text-anchor="middle" font-weight="bold">Blue Pill</text>
+<text x="1125.0" y="365.0" text-anchor="middle">пин 5V</text>
+<rect x="1070" y="390" width="110" height="50" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="1125.0" y="420.0" text-anchor="middle" font-weight="bold">MG90S</text>
+<polyline points="1020,280 1045,280 1045,270 1070,270" fill="none" stroke="#ef6c00" stroke-width="3"/>
+<text x="1125" y="232" text-anchor="middle" fill="#ef6c00" font-size="13">USB-C кабель</text>
+<polyline points="1020,310 1045,310 1045,350 1070,350" fill="none" stroke="#ef6c00" stroke-width="3"/>
+<polyline points="1020,415 1070,415" fill="none" stroke="#ef6c00" stroke-width="3"/>
+<rect x="1070" y="490" width="110" height="50" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="1125.0" y="510.0" text-anchor="middle" font-weight="bold">Blue Pill</text>
+<text x="1125.0" y="530.0" text-anchor="middle">PA4</text>
+<polyline points="1020,515 1070,515" fill="none" stroke="#2e7d32" stroke-width="3"/>
+<text x="30" y="360" text-anchor="start" fill="#d32f2f" font-size="13">— красный: плюс батареи</text>
+<text x="30" y="382" text-anchor="start" fill="#222" font-size="13">— чёрный: общий минус</text>
+<text x="30" y="404" text-anchor="start" fill="#1565c0" font-size="13">— синий: средняя точка</text>
+<text x="30" y="426" text-anchor="start" fill="#ef6c00" font-size="13">— оранжевый: 5 В</text>
+<text x="30" y="448" text-anchor="start" fill="#2e7d32" font-size="13">— зелёный: измерение</text>
+<text x="30" y="490" text-anchor="start" fill="#222" font-size="13">Выключатель на отсеке всегда ON.</text>
+<text x="30" y="512" text-anchor="start" fill="#222" font-size="13">Заряжать при выключенном роботе.</text>
+<text x="30" y="534" text-anchor="start" fill="#222" font-size="13">Конденсатор 470–1000 мкФ 10 В</text>
+<text x="30" y="554" text-anchor="start" fill="#222" font-size="13">между 5V и GND у плат.</text>
+<text x="30" y="586" text-anchor="start" fill="#222" font-size="13">Ни одна нагрузка не идёт на 0V напрямую:</text>
+<text x="30" y="606" text-anchor="start" fill="#222" font-size="13">минус всех узлов берётся с P−.</text>
+<text x="30" y="638" text-anchor="start" fill="#222" font-size="13">GND плат от DC-DC, датчиков и мотор-драйвера соединены вместе.</text>
+</svg>
