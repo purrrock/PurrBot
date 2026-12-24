@@ -31,6 +31,7 @@ static source_t source;
 static int cur_left, cur_right; /* проценты от speed; SRC_BRAIN: -1000..1000 */
 static uint32_t last_command;
 static uint32_t last_stop;
+static bool fault_seen; /* усыплённый драйвер nFAULT не показывает */
 static bool remote_locked = true;
 static enum { BUMP_IDLE, BUMP_PAUSE, BUMP_BACK, BUMP_TURN } bump_phase;
 static uint32_t bump_start;
@@ -63,6 +64,7 @@ static void start(source_t src, int left, int right)
     cur_left = left;
     cur_right = right;
     driving = true;
+    fault_seen = false;
     last_command = HAL_GetTick();
     apply();
 }
@@ -178,6 +180,7 @@ void safety_update(uint32_t pressed)
     }
 
     if (driving && motors_fault()) {
+        fault_seen = true;
         safety_stop("driver fault");
     }
 
@@ -195,6 +198,11 @@ void safety_update(uint32_t pressed)
 bool safety_moving(void)
 {
     return driving;
+}
+
+bool safety_fault(void)
+{
+    return fault_seen;
 }
 
 bool safety_reacting(void)

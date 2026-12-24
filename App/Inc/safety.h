@@ -38,6 +38,7 @@ void safety_toggle_limit(void);
 void safety_update(uint32_t pressed);
 
 bool safety_moving(void);       /* моторы крутятся */
+bool safety_fault(void);        /* был nFAULT, после него ещё не стартовали */
 bool safety_reacting(void);     /* идёт реакция на удар */
 source_t safety_source(void);   /* кто управляет, если safety_moving() */
 uint32_t safety_last_stop(void);

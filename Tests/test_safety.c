@@ -88,15 +88,15 @@ int main(void)
     /* Авария драйвера. */
     fault = true;
     run(1);
-    assert(!safety_moving());
+    assert(!safety_moving() && safety_fault());
 
     fault = false;
 
     /* Orange Pi: полная шкала, ниже терминала и пульта, таймаут 500 мс. */
     assert(safety_drive(SRC_BRAIN, 1000, -250));
-    assert(left == 1000 && right == -250);
+    assert(left == 1000 && right == -250 && !safety_fault());
     safety_change_speed(-100);
-    assert(left == 1000 && right == -250);
+    assert(left == 1000 && right == -250 && !safety_fault());
     run(400);
     assert(safety_drive(SRC_BRAIN, 1000, -250));
     run(499);
