@@ -48,6 +48,9 @@ void buzzer_init(void)
 
 void buzzer_play(sound_t sound)
 {
+    if ((unsigned)sound >= SOUND_COUNT) {
+        return;
+    }
     note = sounds[sound];
     note_start = HAL_GetTick();
     tone(note->hz);

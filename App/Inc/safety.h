@@ -1,0 +1,44 @@
+#ifndef SAFETY_H
+#define SAFETY_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * Единственное место, откуда управляют моторами.
+ * Приоритет: авария драйвера и бампер > пульт > терминал.
+ * UART Orange Pi (этап 7) встанет ниже пульта.
+ */
+typedef enum {
+    SRC_TERMINAL,
+    SRC_REMOTE,
+    SRC_BUMP, /* собственная реакция на удар */
+} source_t;
+
+/*
+ * Движение. left/right — проценты от выбранной скорости со знаком
+ * (100 — вся скорость). false — команда отклонена.
+ */
+bool safety_drive(source_t src, int left, int right);
+
+/* Остановить моторы и отменить реакцию на удар. */
+void safety_stop(const char *reason);
+
+/* Пульт после стопа или удара молчит, пока не отпустят все кнопки. */
+void safety_remote_released(void);
+
+/* Изменить скорость; сразу применяется к крутящимся моторам. */
+void safety_change_speed(int delta);
+
+/* Переключить потолок ШИМ: 70 % (батарея) / 100 % (стол, моторы от 5 В). */
+void safety_toggle_limit(void);
+
+/* Бампер, nFAULT и таймауты. pressed — результат inputs_update(). */
+void safety_update(uint32_t pressed);
+
+bool safety_moving(void);       /* моторы крутятся */
+bool safety_reacting(void);     /* идёт реакция на удар */
+source_t safety_source(void);   /* кто управляет, если safety_moving() */
+uint32_t safety_last_stop(void);
+
+#endif

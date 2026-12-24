@@ -47,10 +47,15 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     App/Src/app.c
     App/Src/buzzer.c
+    App/Src/clock_fallback.c
     App/Src/inputs.c
     App/Src/log.c
     App/Src/motors.c
+    App/Src/safety.c
 )
+
+# Запуск от HSI, если не стартует кварц: см. App/Src/clock_fallback.c
+target_link_options(${CMAKE_PROJECT_NAME} PRIVATE -Wl,--wrap=HAL_RCC_OscConfig)
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE

@@ -3,8 +3,8 @@
 #include "main.h"
 #include "tim.h"
 
-/* Моторы 6 В, батарея до 8,4 В: не более 70 % ШИМ. */
-#define DUTY_LIMIT_PERCENT 70
+/* Моторы 6 В, батарея до 8,4 В: по умолчанию не более 70 % ШИМ. */
+static uint32_t limit_percent = 70u;
 
 static void set_channel(uint32_t ch_fwd, uint32_t ch_rev, int16_t value)
 {
@@ -19,7 +19,7 @@ static void set_channel(uint32_t ch_fwd, uint32_t ch_rev, int16_t value)
     }
 
     uint32_t mag = (uint32_t)(v < 0 ? -v : v);
-    uint32_t duty = full * DUTY_LIMIT_PERCENT / 100u * mag / MOTORS_MAX;
+    uint32_t duty = full * limit_percent / 100u * mag / MOTORS_MAX;
 
     /* Slow decay: один вход постоянно 1, на другом инверсный ШИМ. */
     uint32_t fwd = 0, rev = 0;
@@ -32,6 +32,18 @@ static void set_channel(uint32_t ch_fwd, uint32_t ch_rev, int16_t value)
     }
     __HAL_TIM_SET_COMPARE(&htim3, ch_fwd, fwd);
     __HAL_TIM_SET_COMPARE(&htim3, ch_rev, rev);
+}
+
+void motors_set_limit(int percent)
+{
+    if (percent >= 0 && percent <= 100) {
+        limit_percent = (uint32_t)percent;
+    }
+}
+
+int motors_limit(void)
+{
+    return (int)limit_percent;
 }
 
 void motors_init(void)

@@ -1,0 +1,95 @@
+/*
+ * Тесты App/Src/safety.c на компьютере:
+ * gcc -Wall -Wextra -ITests -IApp/Inc Tests/test_safety.c App/Src/safety.c -o test_safety
+ */
+#include <assert.h>
+#include <stdio.h>
+
+#include "buzzer.h"
+#include "inputs.h"
+#include "log.h"
+#include "main.h"
+#include "motors.h"
+#include "safety.h"
+
+static uint32_t tick;
+static bool in[IN_COUNT];
+static int left, right, limit = 70;
+static bool fault;
+
+uint32_t HAL_GetTick(void) { return tick; }
+bool inputs_active(input_t id) { return in[id]; }
+void motors_set(int16_t l, int16_t r) { left = l; right = r; }
+void motors_stop(void) { left = right = 0; }
+bool motors_fault(void) { return fault; }
+void motors_set_limit(int percent) { limit = percent; }
+int motors_limit(void) { return limit; }
+void buzzer_play(sound_t sound) { (void)sound; }
+void log_printf(const char *fmt, ...) { (void)fmt; }
+
+static void run(uint32_t ms)
+{
+    while (ms--) {
+        tick++;
+        safety_update(0);
+    }
+}
+
+int main(void)
+{
+    /* Терминал: стоп через 1 с; смена скорости не продлевает команду. */
+    assert(safety_drive(SRC_TERMINAL, 100, 100));
+    assert(left == 600 && right == 600);
+    run(900);
+    safety_change_speed(100);
+    assert(left == 700 && right == 700);
+    run(100);
+    assert(!safety_moving() && left == 0);
+
+    /* Стоя смена скорости и потолка не запускает моторы. */
+    safety_change_speed(-100);
+    safety_toggle_limit();
+    assert(limit == 100 && left == 0 && !safety_moving());
+    safety_toggle_limit();
+    assert(limit == 70);
+
+    /* Пульт заблокирован, пока не отпустят кнопки; он выше терминала. */
+    assert(!safety_drive(SRC_REMOTE, 100, 100));
+    safety_remote_released();
+    assert(safety_drive(SRC_REMOTE, 150, 50));
+    assert(left == 900 && right == 300);
+    assert(!safety_drive(SRC_TERMINAL, -100, -100));
+    assert(left == 900);
+
+    /* Залипшая кнопка: стоп через 5 с и повторно не стартуем. */
+    run(5000);
+    assert(!safety_moving());
+    assert(!safety_drive(SRC_REMOTE, 150, 50));
+
+    /* Бампер: пауза, назад, поворот от удара, стоп. */
+    in[IN_BUMP_RIGHT] = true;
+    safety_update(IN_BIT(IN_BUMP_RIGHT));
+    assert(safety_reacting() && !safety_moving());
+    assert(!safety_drive(SRC_TERMINAL, -100, -100));
+    run(200);
+    assert(left == -600 && right == -600);
+    in[IN_BUMP_RIGHT] = false;
+    run(500);
+    assert(left == -600 && right == 600);
+    run(400);
+    assert(!safety_reacting() && !safety_moving());
+
+    /* Бампер нажат: вперёд нельзя, назад можно. */
+    in[IN_BUMP_LEFT] = true;
+    assert(!safety_drive(SRC_TERMINAL, 100, 100));
+    assert(safety_drive(SRC_TERMINAL, -100, -100));
+    in[IN_BUMP_LEFT] = false;
+
+    /* Авария драйвера. */
+    fault = true;
+    run(1);
+    assert(!safety_moving());
+
+    puts("safety: OK");
+    return 0;
+}

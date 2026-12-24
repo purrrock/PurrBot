@@ -1,0 +1,23 @@
+name: build
+
+on: [push, pull_request]
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
+      - name: Host tests
+        run: |
+          gcc -Wall -Wextra -Werror -ITests -IApp/Inc Tests/test_safety.c App/Src/safety.c -o test_safety
+          ./test_safety
+      - name: Build
+        run: |
+          for preset in Debug Release; do
+            cmake --preset $preset
+            cmake --build --preset $preset
+          done
