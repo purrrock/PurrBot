@@ -90,6 +90,24 @@ int main(void)
     run(1);
     assert(!safety_moving());
 
+    fault = false;
+
+    /* Orange Pi: полная шкала, ниже терминала и пульта, таймаут 500 мс. */
+    assert(safety_drive(SRC_BRAIN, 1000, -250));
+    assert(left == 1000 && right == -250);
+    safety_change_speed(-100);
+    assert(left == 1000 && right == -250);
+    run(400);
+    assert(safety_drive(SRC_BRAIN, 1000, -250));
+    run(499);
+    assert(safety_moving());
+    run(1);
+    assert(!safety_moving() && left == 0);
+    assert(safety_drive(SRC_BRAIN, 300, 300));
+    assert(safety_drive(SRC_TERMINAL, -100, -100));
+    assert(!safety_drive(SRC_BRAIN, 300, 300));
+    safety_stop("test");
+
     puts("safety: OK");
     return 0;
 }

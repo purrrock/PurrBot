@@ -1,0 +1,33 @@
+#ifndef PROTO_H
+#define PROTO_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* Кадры UART Blue Pill <-> Orange Pi, см. Docs/Protocol.md. Без HAL. */
+#define PROTO_MAX_FRAME 64 /* вместе с '$' и '\n' */
+
+typedef enum { MSG_MOTORS, MSG_STOP, MSG_HEARTBEAT } msg_type_t;
+
+typedef struct {
+    msg_type_t type;
+    uint8_t seq;
+    int left, right; /* MSG_MOTORS: -1000..1000 */
+    int state;       /* MSG_HEARTBEAT: 1 - работаю, 0 - выключаюсь */
+} msg_t;
+
+typedef struct {
+    char buf[PROTO_MAX_FRAME];
+    size_t len; /* 0 - ждём '$' */
+} proto_parser_t;
+
+uint8_t proto_crc8(const char *data, size_t len);
+
+/* Принять байт. true - получен верный кадр, он записан в msg. */
+bool proto_feed(proto_parser_t *p, char c, msg_t *msg);
+
+/* Обернуть body в "$body*CRC\n". Возвращает длину или 0, если не помещается. */
+size_t proto_frame(char *out, size_t size, const char *body);
+
+#endif

@@ -15,9 +15,13 @@ jobs:
         run: |
           gcc -Wall -Wextra -Werror -ITests -IApp/Inc Tests/test_safety.c App/Src/safety.c -o test_safety
           ./test_safety
+          gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_link.c App/Src/proto.c App/Src/brain.c -o test_link
+          ./test_link
       - name: Build
         run: |
           for preset in Debug Release; do
             cmake --preset $preset
             cmake --build --preset $preset
           done
+          cmake --preset Release -B build/Guard -DPURRBOT_BRAIN_GUARD=ON
+          cmake --build build/Guard

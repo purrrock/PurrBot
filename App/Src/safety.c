@@ -15,6 +15,8 @@
  * приёмника с защёлкой.
  */
 #define REMOTE_TIMEOUT_MS   5000u
+/* Orange Pi повторяет команду M каждые 20-50 мс. */
+#define BRAIN_TIMEOUT_MS    500u
 #define SPEED_MIN           100
 /* Реакция на удар: замереть, отъехать, отвернуть. */
 #define BUMP_PAUSE_MS       200u
@@ -26,7 +28,7 @@
 static int speed = 600;
 static bool driving;
 static source_t source;
-static int cur_left, cur_right; /* проценты от speed */
+static int cur_left, cur_right; /* проценты от speed; SRC_BRAIN: -1000..1000 */
 static uint32_t last_command;
 static uint32_t last_stop;
 static bool remote_locked = true;
@@ -36,7 +38,7 @@ static bool bump_left, bump_right;
 
 static int16_t duty(int percent)
 {
-    int v = speed * percent / 100;
+    int v = source == SRC_BRAIN ? percent : speed * percent / 100;
 
     if (v > MOTORS_MAX) v = MOTORS_MAX;
     if (v < -MOTORS_MAX) v = -MOTORS_MAX;
@@ -51,6 +53,12 @@ static void apply(void)
 
 static void start(source_t src, int left, int right)
 {
+    /* Повтор той же команды от Orange Pi только продлевает её. */
+    if (src == SRC_BRAIN && driving && source == src && left == cur_left
+        && right == cur_right) {
+        last_command = HAL_GetTick();
+        return;
+    }
     source = src;
     cur_left = left;
     cur_right = right;
@@ -76,13 +84,17 @@ bool safety_drive(source_t src, int left, int right)
     if (src == SRC_REMOTE && remote_locked) {
         return false;
     }
+    /* Команды Orange Pi идут потоком: отказы для неё в лог не пишем. */
+    bool quiet = src == SRC_BRAIN;
+
     if (bump_phase != BUMP_IDLE) {
-        log_printf("busy: bump reaction\r\n");
+        if (!quiet) log_printf("busy: bump reaction\r\n");
     } else if (driving && src < source) {
-        log_printf("busy: remote\r\n");
+        if (!quiet) log_printf("busy: higher priority\r\n");
     } else if (left + right > 0
                && (inputs_active(IN_BUMP_LEFT) || inputs_active(IN_BUMP_RIGHT))) {
-        log_printf("blocked: bumper pressed\r\n");
+        /* Уже едущее вперёд останавливает safety_update() по фронту бампера. */
+        if (!quiet) log_printf("blocked: bumper pressed\r\n");
     } else {
         start(src, left, right);
         return true;
@@ -175,6 +187,8 @@ void safety_update(uint32_t pressed)
         safety_stop("timeout");
     } else if (driving && source == SRC_REMOTE && age >= REMOTE_TIMEOUT_MS) {
         safety_stop("remote limit, release the button");
+    } else if (driving && source == SRC_BRAIN && age >= BRAIN_TIMEOUT_MS) {
+        safety_stop("brain timeout");
     }
 }
 

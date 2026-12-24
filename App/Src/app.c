@@ -8,6 +8,7 @@
 #include "clock_fallback.h"
 #include "inputs.h"
 #include "iwdg.h"
+#include "link.h"
 #include "log.h"
 #include "main.h"
 #include "motors.h"
@@ -175,6 +176,7 @@ void app_init(void)
     motors_init();
     buzzer_init();
     inputs_init();
+    link_init();
     rnd = HAL_GetUIDw0() | 1u; /* у каждой платы свой ряд, не ноль */
     log_printf("\r\nPurrBot start%s\r\n", wdg_reset ? " (after watchdog reset)" : "");
     if (clock_hse_failed()) {
@@ -195,6 +197,7 @@ void app_loop(void)
 
     safety_update(pressed);
     update_remote();
+    link_update();
     update_pir(pressed);
 
     if (!muted && !buzzer_busy() && now - last_squeak >= squeak_delay) {

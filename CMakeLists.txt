@@ -46,11 +46,14 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     App/Src/app.c
+    App/Src/brain.c
     App/Src/buzzer.c
     App/Src/clock_fallback.c
     App/Src/inputs.c
+    App/Src/link.c
     App/Src/log.c
     App/Src/motors.c
+    App/Src/proto.c
     App/Src/safety.c
 )
 
@@ -62,6 +65,12 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     App/Inc
 )
+
+# Контроль пульса Orange Pi: только для релиза на роботе, см. Docs/Protocol.md
+option(PURRBOT_BRAIN_GUARD "Watch Orange Pi heartbeat and control its power" OFF)
+if(PURRBOT_BRAIN_GUARD)
+    target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE PURRBOT_BRAIN_GUARD)
+endif()
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
