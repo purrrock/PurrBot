@@ -138,6 +138,17 @@ static void handle_command(int c)
     }
 }
 
+/*
+ * PSC буферизован: без update event первый период пошёл бы со старым
+ * значением. Вызывать до запуска таймера.
+ */
+static void set_tick_1us(TIM_HandleTypeDef *htim)
+{
+    __HAL_TIM_SET_PRESCALER(htim, SystemCoreClock / 1000000u - 1u);
+    htim->Instance->EGR = TIM_EGR_UG;
+    __HAL_TIM_CLEAR_FLAG(htim, TIM_FLAG_UPDATE); /* UG ставит UIF */
+}
+
 void app_init(void)
 {
     __HAL_DBGMCU_FREEZE_IWDG(); /* не сбрасывать МК на точке останова */
@@ -150,8 +161,8 @@ void app_init(void)
     HAL_NVIC_DisableIRQ(EXTI9_5_IRQn);
 
     /* TIM1 и TIM2 считают с шагом 1 мкс и на 72, и на 64 МГц (HSI). */
-    __HAL_TIM_SET_PRESCALER(&htim1, SystemCoreClock / 1000000u - 1u);
-    __HAL_TIM_SET_PRESCALER(&htim2, SystemCoreClock / 1000000u - 1u);
+    set_tick_1us(&htim1);
+    set_tick_1us(&htim2);
 
     motors_init();
     buzzer_init();
