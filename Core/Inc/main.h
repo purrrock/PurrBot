@@ -98,6 +98,8 @@ void Error_Handler(void);
 #define BRAIN_TX_GPIO_Port GPIOA
 #define BRAIN_RX_Pin GPIO_PIN_10
 #define BRAIN_RX_GPIO_Port GPIOA
+#define BRAIN_OFF_Pin GPIO_PIN_11
+#define BRAIN_OFF_GPIO_Port GPIOA
 #define REMOTE_D0_Pin GPIO_PIN_15
 #define REMOTE_D0_GPIO_Port GPIOA
 #define REMOTE_D1_Pin GPIO_PIN_3
