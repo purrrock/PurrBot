@@ -207,7 +207,8 @@ IMU:
 - [x] Черновик протокола: [Docs/Protocol.md](Docs/Protocol.md)
 - [ ] Соединить PA9 → RX, PA10 → TX, GND
 - [ ] Модуль `link` в STM32
-- [ ] Проверить, есть ли EN у модуля DC-DC №1; собрать ключ питания Orange Pi (Docs/Protocol.md)
+- [ ] Проверить, есть ли EN у модуля DC-DC №1 и подтянут ли он к VIN; собрать ключ питания Orange Pi (Docs/Protocol.md)
+- [ ] Orange Pi: корень только для чтения с оверлеем, отдельный раздел для данных (проверить поддержку образом)
 - [ ] CubeMX: PA11 — GPIO_Output, начальный уровень Low, метка `BRAIN_OFF`
 - [ ] Контроль пульса «мозга»: состояния, перезапуск, опция релизной сборки, тесты в `Tests/`
 - [ ] Orange Pi: пульс из главного цикла, systemd `Restart`/`WatchdogSec`, аппаратный watchdog
