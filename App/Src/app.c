@@ -55,13 +55,13 @@ static void update_pir(uint32_t pressed)
 }
 
 /*
- * D0 — вперёд, D1 — назад, D2 — влево, D3 — вправо. Едем, пока держат.
+ * D2 — вперёд, D1 — назад, D3 — влево, D0 — вправо. Едем, пока держат.
  * Только поворот — разворот на месте, поворот вместе с ходом — дуга.
  */
 static void update_remote(void)
 {
-    int go = inputs_active(IN_REMOTE_D0) - inputs_active(IN_REMOTE_D1);
-    int turn = inputs_active(IN_REMOTE_D3) - inputs_active(IN_REMOTE_D2);
+    int go = inputs_active(IN_REMOTE_D2) - inputs_active(IN_REMOTE_D1);
+    int turn = inputs_active(IN_REMOTE_D0) - inputs_active(IN_REMOTE_D3);
     int turn_percent = go != 0 ? REMOTE_ARC_PERCENT : 100;
     int left = go * 100 + turn * turn_percent;
     int right = go * 100 - turn * turn_percent;
