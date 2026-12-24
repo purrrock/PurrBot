@@ -22,8 +22,6 @@
 /* SR602 не слушаем после включения и сразу после остановки. */
 #define PIR_WARMUP_MS      10000u
 #define PIR_QUIET_MS       5000u
-/* Пульт: добавка к скорости колеса при повороте на ходу, % от скорости. */
-#define REMOTE_ARC_PERCENT 50
 
 static int remote_left, remote_right;
 static uint32_t last_blink;
@@ -56,15 +54,25 @@ static void update_pir(uint32_t pressed)
 
 /*
  * D2 — вперёд, D1 — назад, D3 — влево, D0 — вправо. Едем, пока держат.
- * Только поворот — разворот на месте, поворот вместе с ходом — дуга.
+ * Пульт передаёт только одну кнопку за раз, поворот — разворот на месте.
  */
 static void update_remote(void)
 {
-    int go = inputs_active(IN_REMOTE_D2) - inputs_active(IN_REMOTE_D1);
-    int turn = inputs_active(IN_REMOTE_D0) - inputs_active(IN_REMOTE_D3);
-    int turn_percent = go != 0 ? REMOTE_ARC_PERCENT : 100;
-    int left = go * 100 + turn * turn_percent;
-    int right = go * 100 - turn * turn_percent;
+    int left = 0, right = 0;
+
+    if (inputs_active(IN_REMOTE_D2)) {
+        left = 100;
+        right = 100;
+    } else if (inputs_active(IN_REMOTE_D1)) {
+        left = -100;
+        right = -100;
+    } else if (inputs_active(IN_REMOTE_D3)) {
+        left = -100;
+        right = 100;
+    } else if (inputs_active(IN_REMOTE_D0)) {
+        left = 100;
+        right = -100;
+    }
     bool driving = safety_moving() && safety_source() == SRC_REMOTE;
 
     if (!inputs_active(IN_REMOTE_D0) && !inputs_active(IN_REMOTE_D1)
