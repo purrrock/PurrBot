@@ -84,6 +84,7 @@ flowchart LR
 | PA4 | делитель батареи | VBAT – 100k – PA4 – 33k – GND, плюс 100 нФ на GND |
 | PA9 (TX) | Orange Pi RX | этап 7 |
 | PA10 (RX) | Orange Pi TX | этап 7 |
+| PA11 | ключ питания Orange Pi | этап 7, 1 — выключить; см. Docs/Protocol.md |
 | PA1 | пассивный пьезодинамик через резистор 100 Ом; второй вывод на GND | писк, TIM2_CH2 |
 | PA2 | USB-UART RX | отладочный лог | белый
 | PA3 | USB-UART TX | команды отладки | зеленый
