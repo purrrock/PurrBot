@@ -20,22 +20,22 @@
 <text x="232" y="272" text-anchor="end" fill="#222" font-size="13">0V</text>
 <text x="386" y="111" text-anchor="start" fill="#222" font-size="13">P+</text>
 <text x="386" y="261" text-anchor="start" fill="#222" font-size="13">P−</text>
-<polyline points="380,120 460,120" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<polyline points="380,120 412,120" fill="none" stroke="#d32f2f" stroke-width="3"/>
 <polyline points="380,270 420,270 420,296" fill="none" stroke="#222" stroke-width="3"/>
 <line x1="408" y1="296" x2="432" y2="296" stroke="#222" stroke-width="2"/>
 <line x1="412" y1="301" x2="428" y2="301" stroke="#222" stroke-width="2"/>
 <line x1="416" y1="306" x2="424" y2="306" stroke="#222" stroke-width="2"/>
-<rect x="460" y="95" width="90" height="50" rx="6" fill="#f4f6f8" stroke="#333"/>
-<text x="505.0" y="115.0" text-anchor="middle" font-weight="bold">Предохр.</text>
-<text x="505.0" y="135.0" text-anchor="middle">7,5 А</text>
-<polyline points="550,120 575,120" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<rect x="412" y="95" width="80" height="50" rx="6" fill="#f4f6f8" stroke="#333"/>
+<text x="452.0" y="115.0" text-anchor="middle" font-weight="bold">Предохр.</text>
+<text x="452.0" y="135.0" text-anchor="middle">7,5 А</text>
+<polyline points="492,120 575,120" fill="none" stroke="#d32f2f" stroke-width="3"/>
 <rect x="575" y="95" width="110" height="50" rx="6" fill="#f4f6f8" stroke="#333"/>
 <text x="630.0" y="125.0" text-anchor="middle" font-weight="bold">Выключатель</text>
 <polyline points="685,120 720,120 720,680" fill="none" stroke="#d32f2f" stroke-width="3"/>
 <polyline points="720,170 780,170" fill="none" stroke="#d32f2f" stroke-width="3"/>
 <text x="705" y="85" text-anchor="start" fill="#d32f2f" font-size="13">VBAT 6–8,4 В</text>
-<circle cx="440" cy="120" r="5" fill="#d32f2f"/>
-<polyline points="440,120 440,385 470,385" fill="none" stroke="#d32f2f" stroke-width="3"/>
+<circle cx="533" cy="120" r="5" fill="#d32f2f"/>
+<polyline points="533,120 533,330 440,330 440,385 470,385" fill="none" stroke="#d32f2f" stroke-width="3"/>
 <rect x="470" y="360" width="200" height="100" rx="6" fill="#f4f6f8" stroke="#333"/>
 <text x="570.0" y="405.0" text-anchor="middle" font-weight="bold">Зарядка 2S Type-C</text>
 <text x="570.0" y="425.0" text-anchor="middle">CN3302, вход USB 5 В</text>
