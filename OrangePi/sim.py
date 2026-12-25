@@ -88,6 +88,10 @@ class World:
         self.action = None
         self.stats = collections.Counter()
 
+    def find(self):
+        """Команда "Найди кота": новый поиск, кот и робот остаются на местах."""
+        self.ai = FindCat(rng=random.Random(self.cat.rng.random()))
+
     def observe(self):
         dx, dy = self.cat.x - self.x, self.cat.y - self.y
         dist, bearing = math.hypot(dx, dy), wrap(math.atan2(dy, dx) - self.a)
@@ -144,7 +148,7 @@ def gui(world):
     import tkinter as tk
     S = 200  # пикселей на метр
     root = tk.Tk()
-    root.title("PurrBot sim: мышь двигает кота, Q - тихие часы")
+    root.title("PurrBot sim: мышь двигает кота, F - найти кота, Q - тихие часы")
     c = tk.Canvas(root, width=W * S, height=H * S, bg="#f4efe6")
     c.pack()
     squeak_until = [0.0]
@@ -168,6 +172,7 @@ def gui(world):
     def toggle_quiet(_):
         world.quiet = not world.quiet
 
+    root.bind("f", lambda _: world.find())
     c.bind("<Button-1>", grab)
     c.bind("<B1-Motion>", grab)
     c.bind("<ButtonRelease-1>", release)

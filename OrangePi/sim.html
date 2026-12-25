@@ -12,6 +12,7 @@
 <div id="info">подключение…</div>
 <select id="mode"><option value="cat">Мышь</option><option value="find">Найди кота</option><option value="play">Игра</option></select>
 <select id="speed"><option value="1">×1</option><option value="4">×4</option><option value="16">×16</option></select>
+<button id="find">Найти кота</button>
 <button id="quiet">Тихие часы</button>
 <button id="again">Заново</button>
 <p>Кота можно таскать пальцем или мышью.</p>
@@ -22,6 +23,7 @@ let s = null, finger = null, sending = false;
 const post = d => fetch('/cmd', {method: 'POST',
   headers: {'Content-Type': 'application/json'}, body: JSON.stringify(d)}).catch(() => {});
 $('mode').onchange = $('again').onclick = () => post({mode: $('mode').value});
+$('find').onclick = () => post({find: 1});
 $('speed').onchange = () => post({speed: +$('speed').value});
 $('quiet').onclick = () => s && post({quiet: !s.quiet});
 

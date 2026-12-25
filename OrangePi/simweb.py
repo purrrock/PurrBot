@@ -33,6 +33,9 @@ class Session:
         with self.lock:
             if d.get("mode") in ("cat", "find", "play"):
                 self.restart(d["mode"])
+            if d.get("find"):
+                self.mode = "find"
+                self.world.find()
             if d.get("speed") in (1, 4, 16):
                 self.speed = d["speed"]
             if "quiet" in d:

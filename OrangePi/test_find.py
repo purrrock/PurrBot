@@ -115,6 +115,26 @@ class FindTest(unittest.TestCase):
             server.server_close()
         self.assertEqual((state["mode"], state["cat"]), ("play", [0.5, 0.5]))
 
+    def test_find_again_in_sim(self):
+        world = World(1, find=True)
+
+        def search():
+            end = world.t + 185
+            while world.t < end:
+                world.step()
+                if world.action.state in ("found", "failed"):
+                    break
+            return world.action.state
+
+        self.assertEqual(search(), "found")
+        world.cat.held, world.cat.x, world.cat.y = True, 0.5, 0.4
+        place = world.x, world.y
+        world.find()
+        self.assertEqual((world.x, world.y), place)
+        world.step()
+        self.assertNotEqual(world.action.state, "found")
+        self.assertEqual(search(), "found")
+
     def test_search_in_sim(self):
         found = 0
         for seed in range(10):
