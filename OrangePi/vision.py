@@ -3,6 +3,7 @@
 python vision.py фото.jpg   - проверить на снимке, результат в found.jpg
 """
 import math
+import os
 import sys
 import threading
 import time
@@ -15,7 +16,8 @@ MODEL = Path(__file__).with_name("yolox_tiny.onnx")
 SIZE = 416
 CAT = 15                  # класс "cat" в COCO
 MIN_SCORE = 0.4
-HFOV = math.radians(160)  # по горизонтали; если 160 - по диагонали, здесь меньше
+# Угол обзора по горизонтали; для другой камеры задайте PURRBOT_HFOV в градусах.
+HFOV = math.radians(float(os.environ.get("PURRBOT_HFOV", 160)))
 CAT_HEIGHT = 0.3          # м, для грубой оценки расстояния
 
 
@@ -74,23 +76,44 @@ class Camera:
 
     def __init__(self, source):
         self.detector = Detector()
+        self.source = source
         self.capture = cv2.VideoCapture(int(source) if source.isdigit() else source)
         if not self.capture.isOpened():
             raise SystemExit(f"камера {source} не открылась")
         self.latest = None  # (время кадра, (угол, расстояние))
         self.shot = None
+        self.jpeg = None    # последний обработанный кадр для страницы
+        self.frame = None
+        # Сетевой поток копит кадры в буфере: читаем его всё время и берём свежий.
+        self.stream = "://" in source
+        if self.stream:
+            threading.Thread(target=self._grab, daemon=True).start()
         threading.Thread(target=self._run, daemon=True).start()
+
+    def _grab(self):
+        while True:
+            ok, frame = self.capture.read()
+            if ok:
+                self.frame = frame
+            else:
+                time.sleep(1)
+                self.capture.open(self.source)
 
     def _run(self):
         while True:
-            at = time.monotonic()
-            ok, frame = self.capture.read()
+            if self.stream:
+                frame, self.frame = self.frame, None
+                ok = frame is not None
+            else:
+                ok, frame = self.capture.read()
             if not ok:
-                time.sleep(0.1)
+                time.sleep(0.02)
                 continue
             box = self.detector.find(frame)
+            view = draw(frame, box)
+            self.jpeg = cv2.imencode(".jpg", view)[1].tobytes()
             if box:
-                self.shot = draw(frame, box)
+                self.shot = view
                 # Время готовности: на медленной плате кадр иначе сразу "устарел".
                 self.latest = (time.monotonic(), locate(box, frame.shape[1]))
 

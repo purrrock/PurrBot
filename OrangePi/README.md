@@ -71,3 +71,21 @@ python sim.py --find                 # поиск в симуляторе
 ```
 
 Расстояние оценивается по высоте рамки и очень грубо. Угол обзора камеры `HFOV` в `vision.py` - 160° по горизонтали (модель равноугольного объектива, без калибровки). На Orange Pi пока считает процессор; перенос на NPU - отдельный шаг.
+
+## Отладка на телефоне (Termux)
+
+```
+pkg install x11-repo
+pkg install git python opencv-python python-numpy
+pip install pyserial
+git clone https://github.com/purrrock/PurrBot && cd PurrBot/OrangePi
+python get_model.py
+python stm32_emu.py                      # первая сессия Termux
+python brain.py --web 8000               # вторая; страница http://127.0.0.1:8000
+```
+
+`requirements-vision.txt` в Termux не ставить: OpenCV берётся из пакетов. Камера телефона доступна через приложение IP Webcam (включить сервер и работу в фоне):
+
+```
+PURRBOT_HFOV=65 python brain.py --web 8000 --camera http://127.0.0.1:8080/video
+```

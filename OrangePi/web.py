@@ -64,6 +64,7 @@ class Server:
     def __init__(self, host, port):
         self.inbox = queue.Queue()
         self._status = (0.0, {})
+        self.camera = None
         web = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -78,6 +79,11 @@ class Server:
                 self.wfile.write(body)
 
             def do_GET(self):
+                if self.path.split("?")[0] == "/cam.jpg":
+                    jpeg = web.camera.jpeg if web.camera else None
+                    if not jpeg:
+                        return self.send_error(404)
+                    return self.reply(200, "image/jpeg", jpeg)
                 if self.path != "/":
                     return self.send_error(404)
                 self.reply(200, "text/html; charset=utf-8", PAGE.read_bytes())
@@ -111,6 +117,7 @@ class Server:
 
     def poll(self, brain, now):
         """Из главного цикла."""
+        self.camera = brain.camera
         while not self.inbox.empty():
             at, msg = self.inbox.get()
             if now - at < STALE_S:

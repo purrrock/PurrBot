@@ -25,6 +25,7 @@
  button{width:100%;padding:24px;margin-top:16px;border:0;border-radius:12px;
         background:#c22;color:#fff;font-size:28px;touch-action:manipulation}
 </style>
+<img id="view" hidden alt="Камера" style="display:block;max-width:92vw;max-height:30vh;margin:0 auto">
 <svg id="cam" viewBox="0 0 160 120" role="img" aria-label="Камера (заглушка)">
  <rect width="160" height="120" fill="#456"/>
  <rect y="92" width="160" height="28" fill="#765"/>
@@ -144,5 +145,19 @@ async function send() {
   busy = false;
 }
 setInterval(send, 100);
+
+// Кадр с рамкой распознавания; без камеры остаётся заглушка.
+function frame() {
+  const img = new Image();
+  const next = ok => {
+    $('view').hidden = !ok;
+    $('cam').style.display = ok ? 'none' : '';
+    setTimeout(frame, ok ? 300 : 2000);
+  };
+  img.onload = () => { $('view').src = img.src; next(true); };
+  img.onerror = () => next(false);
+  img.src = '/cam.jpg?' + Date.now();
+}
+frame();
 </script>
 </html>
