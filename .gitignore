@@ -62,3 +62,4 @@ __pycache__/
 # модель и снимки
 OrangePi/*.onnx
 OrangePi/found.jpg
+emu.log

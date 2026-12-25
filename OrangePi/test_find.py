@@ -93,6 +93,28 @@ class FindTest(unittest.TestCase):
                 states.add(world.action.state)
         self.assertTrue({"look", "tease", "turn", "dash"} <= states, states)
 
+    def test_web_sim(self):
+        import json
+        import threading
+        import urllib.request
+        import simweb
+        session = simweb.Session(seed=1)
+        server = simweb.make_server(session, 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            request = urllib.request.Request(
+                url + "/cmd", b'{"mode":"play","cat":[0.5,0.5]}',
+                {"Content-Type": "application/json"})
+            urllib.request.urlopen(request, timeout=5).close()
+            session.step()
+            with urllib.request.urlopen(url + "/state", timeout=5) as reply:
+                state = json.load(reply)
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertEqual((state["mode"], state["cat"]), ("play", [0.5, 0.5]))
+
     def test_search_in_sim(self):
         found = 0
         for seed in range(10):

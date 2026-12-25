@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PurrBot: симулятор</title>
+<style>
+ body{margin:0;padding:8px;font:16px system-ui,sans-serif;background:#111;color:#eee;text-align:center}
+ canvas{width:100%;max-width:900px;background:#f4efe6;border-radius:8px;touch-action:none}
+ select,button{font:inherit;padding:10px;margin:4px;border:0;border-radius:8px;background:#357;color:#fff}
+</style>
+<canvas id="c" width="800" height="600"></canvas>
+<div id="info">подключение…</div>
+<select id="mode"><option value="cat">Мышь</option><option value="find">Найди кота</option><option value="play">Игра</option></select>
+<select id="speed"><option value="1">×1</option><option value="4">×4</option><option value="16">×16</option></select>
+<button id="quiet">Тихие часы</button>
+<button id="again">Заново</button>
+<p>Кота можно таскать пальцем или мышью.</p>
+<script>
+const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
+let s = null, finger = null, sending = false;
+
+const post = d => fetch('/cmd', {method: 'POST',
+  headers: {'Content-Type': 'application/json'}, body: JSON.stringify(d)}).catch(() => {});
+$('mode').onchange = $('again').onclick = () => post({mode: $('mode').value});
+$('speed').onchange = () => post({speed: +$('speed').value});
+$('quiet').onclick = () => s && post({quiet: !s.quiet});
+
+async function drag(e) {
+  if (e.pointerId !== finger || !s || sending) return;
+  const b = c.getBoundingClientRect();
+  sending = true;
+  await post({cat: [(e.clientX - b.left) / b.width * s.room[0],
+                    (1 - (e.clientY - b.top) / b.height) * s.room[1]]});
+  sending = false;
+}
+c.onpointerdown = e => { finger = e.pointerId; c.setPointerCapture(finger); drag(e); };
+c.onpointermove = drag;
+c.onpointerup = c.onpointercancel = () => { finger = null; post({release: 1}); };
+
+function draw() {
+  const k = c.width / s.room[0], Y = y => (s.room[1] - y) * k;
+  const disc = (x, y, r, color) => {
+    g.fillStyle = color; g.beginPath(); g.arc(x * k, Y(y), r * k, 0, 7); g.fill();
+  };
+  const line = (x, y, a, len, width, color) => {
+    g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.moveTo(x * k, Y(y));
+    g.lineTo((x + len * Math.cos(a)) * k, Y(y + len * Math.sin(a))); g.stroke();
+  };
+  const [x, y, a] = s.robot;
+  g.clearRect(0, 0, c.width, c.height);
+  g.fillStyle = '#b59f7b';
+  s.furniture.forEach(([x1, y1, x2, y2]) =>
+    g.fillRect(x1 * k, Y(y2), (x2 - x1) * k, (y2 - y1) * k));
+  // обзор камеры
+  g.fillStyle = '#6a82'; g.beginPath(); g.moveTo(x * k, Y(y));
+  g.arc(x * k, Y(y), 0.7 * k, -a - s.fov / 2, -a + s.fov / 2); g.fill();
+  [0.6, 0, -0.6].forEach((side, i) =>
+    line(x, y, a + side, 0.25, 3, s.ir & (1 << i) ? '#e22' : '#bbb'));
+  line(x, y, a + Math.PI + (s.tail ? Math.sin(s.t * 15) * 0.6 : 0), 0.22, 5, '#333');
+  disc(x, y, s.r, '#6a8');
+  line(x, y, a, s.r, 3, '#222');
+  disc(s.cat[0], s.cat[1], 0.15, '#e9a23b');
+  g.fillStyle = '#222'; g.textAlign = 'center'; g.font = '22px system-ui';
+  g.fillText(`${s.mood} ${Math.round(s.interest * 100)}%`, s.cat[0] * k, Y(s.cat[1] + 0.2));
+  if (s.squeak) g.fillText('Пи-Пи', x * k, Y(y + 0.22));
+}
+
+async function tick() {
+  try {
+    s = await (await fetch('/state', {signal: AbortSignal.timeout(2000)})).json();
+    draw();
+    $('info').textContent = `робот: ${s.action}   колёса ${s.wheels.join(' / ')}   ` +
+      `t=${Math.round(s.t)} с` + (s.quiet ? '   тихие часы' : '');
+    $('mode').value = document.activeElement === $('mode') ? $('mode').value : s.mode;
+  } catch {
+    $('info').textContent = '⚠ симулятор не отвечает';
+  }
+  setTimeout(tick, 80);
+}
+tick();
+</script>
+</html>

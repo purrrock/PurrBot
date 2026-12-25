@@ -1,6 +1,7 @@
 """Симулятор: комната, робот и кот. Нужен только стандартный Python.
 
 python sim.py                  окно; мышью можно двигать кота
+python sim.py --web 8001       страница в браузере (tkinter не нужен)
 python sim.py --headless 1800  прогон без окна, статистика
 """
 import argparse
@@ -210,7 +211,12 @@ def main():
     ap.add_argument("--seed", type=int)
     ap.add_argument("--find", action="store_true", help='режим "Найди кота"')
     ap.add_argument("--play", action="store_true", help='режим "Игра"')
+    ap.add_argument("--web", type=int, metavar="ПОРТ", help="симулятор в браузере")
     args = ap.parse_args()
+    mode = "play" if args.play else "find" if args.find else "cat"
+    if args.web:
+        import simweb
+        return simweb.serve(args.web, mode, args.seed)
     world = World(args.seed, args.find, args.play)
     if not args.headless:
         return gui(world)

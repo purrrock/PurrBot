@@ -1,0 +1,116 @@
+"""Симулятор в браузере: считает Python (sim.World), страница только рисует."""
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+
+import sim
+from web import HTTPServer
+
+PAGE = Path(__file__).with_name("sim.html")
+
+
+class Session:
+    def __init__(self, mode="cat", seed=None):
+        self.lock = threading.Lock()
+        self.seed, self.speed = seed, 1
+        self.restart(mode)
+
+    def restart(self, mode):
+        self.mode = mode
+        self.world = sim.World(self.seed, find=mode == "find", play=mode == "play")
+        self.squeak_until = 0.0
+
+    def step(self):
+        with self.lock:
+            for _ in range(self.speed):
+                self.world.step()
+                if self.world.action.squeak:
+                    self.squeak_until = self.world.t + 0.8
+
+    def command(self, d):
+        with self.lock:
+            if d.get("mode") in ("cat", "find", "play"):
+                self.restart(d["mode"])
+            if d.get("speed") in (1, 4, 16):
+                self.speed = d["speed"]
+            if "quiet" in d:
+                self.world.quiet = bool(d["quiet"])
+            cat = self.world.cat
+            if "cat" in d:
+                x, y = map(float, d["cat"])
+                cat.held = True
+                if not sim.blocked(x, y, 0.15):
+                    cat.x, cat.y = x, y
+            if d.get("release"):
+                cat.held = False
+
+    def state(self):
+        with self.lock:
+            w, c = self.world, self.world.cat
+            act = w.action
+            return {
+                "room": [sim.W, sim.H], "furniture": sim.FURNITURE,
+                "fov": sim.FOV, "r": sim.R, "t": w.t, "mode": self.mode,
+                "robot": [w.x, w.y, w.a], "wheels": w.stm.wheels, "ir": w.ir(),
+                "cat": [c.x, c.y], "mood": c.mood, "interest": c.interest,
+                "action": act.state if act else "sleep",
+                "tail": bool(act and act.tail), "quiet": w.quiet,
+                "squeak": w.t < self.squeak_until,
+            }
+
+
+def make_server(session, port, host="127.0.0.1"):
+    class Handler(BaseHTTPRequestHandler):
+        timeout = 2
+
+        def reply(self, ctype, body):
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/":
+                self.reply("text/html; charset=utf-8", PAGE.read_bytes())
+            elif self.path == "/state":
+                self.reply("application/json", json.dumps(session.state()).encode())
+            else:
+                self.send_error(404)
+
+        def do_POST(self):
+            # JSON-тип не даёт чужим сайтам слать команды из браузера
+            if (self.path != "/cmd"
+                    or self.headers.get("Content-Type") != "application/json"):
+                return self.send_error(404)
+            try:
+                size = int(self.headers["Content-Length"])
+                if not 0 < size <= 256:
+                    raise ValueError
+                session.command(json.loads(self.rfile.read(size)))
+            except (ValueError, KeyError, TypeError, AttributeError):
+                return self.send_error(400)
+            self.reply("application/json", b"{}")
+
+        def log_message(self, *args):
+            pass
+
+    return HTTPServer((host, port), Handler)
+
+
+def serve(port, mode="cat", seed=None):
+    session = Session(mode, seed)
+    server = make_server(session, port)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    print(f"симулятор: http://127.0.0.1:{port}  (выход: Ctrl+C)")
+    next_t = time.monotonic()
+    try:
+        while True:
+            session.step()
+            next_t = max(next_t + sim.DT, time.monotonic() - 1)
+            time.sleep(max(0.0, next_t - time.monotonic()))
+    except KeyboardInterrupt:
+        pass
