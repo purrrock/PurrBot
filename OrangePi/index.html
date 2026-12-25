@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>PurrBot</title>
+<style>
+ body{margin:0;padding:16px;font:18px system-ui,sans-serif;background:#111;color:#eee;
+      text-align:center;user-select:none;-webkit-user-select:none}
+ #status{min-height:3em}
+ #pad{position:relative;width:min(80vw,45vh);aspect-ratio:1;margin:12px auto;
+      border-radius:50%;background:#333;touch-action:none}
+ #knob{position:absolute;left:50%;top:50%;width:30%;height:30%;border-radius:50%;
+       background:#f90;transform:translate(-50%,-50%);pointer-events:none}
+ input{width:80%}
+ button{width:100%;padding:24px;margin-top:16px;border:0;border-radius:12px;
+        background:#c22;color:#fff;font-size:28px;touch-action:manipulation}
+</style>
+<div id="status">подключение…</div>
+<div id="pad"><div id="knob"></div></div>
+<label>Скорость <span id="val">400</span><br>
+<input id="speed" type="range" min="100" max="1000" step="50" value="400"></label>
+<button id="stop">СТОП</button>
+<script>
+const $ = id => document.getElementById(id);
+const id = Math.random().toString(36).slice(2);
+let x = 0, y = 0, finger = null, stop = false, busy = false, n = 0;
+
+function move(e) {
+  const b = $('pad').getBoundingClientRect(), r = b.width / 2;
+  let dx = (e.clientX - b.left - r) / r, dy = (e.clientY - b.top - r) / r;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  dx /= len; dy /= len;
+  $('knob').style.left = 50 + dx * 35 + '%';
+  $('knob').style.top = 50 + dy * 35 + '%';
+  const dead = Math.hypot(dx, dy) < 0.15;
+  x = dead ? 0 : dx; y = dead ? 0 : -dy;
+}
+function release() {
+  finger = null; x = y = 0;
+  $('knob').style.left = $('knob').style.top = '50%';
+  send();
+}
+$('pad').onpointerdown = e => {
+  if (finger !== null) return;
+  finger = e.pointerId; $('pad').setPointerCapture(finger); move(e); send();
+};
+$('pad').onpointermove = e => { if (e.pointerId === finger) move(e); };
+$('pad').onpointerup = $('pad').onpointercancel = $('pad').onlostpointercapture =
+  e => { if (e.pointerId === finger) release(); };
+$('stop').onpointerdown = () => { stop = true; release(); };
+$('speed').oninput = () => $('val').textContent = $('speed').value;
+document.onvisibilitychange = () => { if (document.hidden) release(); };
+window.onblur = window.onpagehide = release;
+
+function show(s) {
+  const who = {'-': 'стоим', O: 'телефон / мозг', R: 'пульт', B: 'удар!'};
+  let text = !s.alive ? '⚠ мозг не отвечает' : !s.linked ? '⚠ нет связи с STM32' :
+    'Управляет: ' + (who[s.source] || s.source);
+  if (s.alive && s.linked) {
+    const side = ['нет', 'левый', 'правый', 'оба'][s.bumpers] || '?';
+    text += '<br>Бампер: ' + side + ' · Батарея: ' +
+      (s.vbat ? (s.vbat / 1000).toFixed(1) + ' В' : 'не измеряется');
+    if (s.fault) text += '<br>⚠ авария драйвера';
+  }
+  $('status').innerHTML = text;
+}
+
+async function send() {
+  if (busy) return;
+  busy = true;
+  const k = +$('speed').value, norm = Math.max(1, Math.abs(y) + Math.abs(x));
+  const sentStop = stop;
+  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 500);
+  try {
+    const res = await fetch('/drive', {
+      method: 'POST', signal: abort.signal,
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id, n: n++, stop: sentStop,
+        l: Math.round((y + x) / norm * k), r: Math.round((y - x) / norm * k)})
+    });
+    show(await res.json());
+    if (sentStop) stop = false;
+  } catch {
+    $('status').textContent = '⚠ нет связи с роботом';
+  }
+  clearTimeout(timer);
+  busy = false;
+}
+setInterval(send, 100);
+</script>
+</html>

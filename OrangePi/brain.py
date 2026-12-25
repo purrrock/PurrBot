@@ -2,6 +2,7 @@
 
 На ПК:       python brain.py --port socket://127.0.0.1:5555   (эмулятор)
              python brain.py --port COM5                      (Blue Pill, PA9/PA10)
+С телефона:   python brain.py --web 8080
 На Orange Pi: python brain.py --port /dev/ttyS<N>
 """
 import argparse
@@ -11,6 +12,7 @@ import serial
 
 import console
 import proto
+import web
 
 HEARTBEAT_S = 0.2
 MOTORS_S = 0.05   # повтор M
@@ -118,6 +120,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--port", default="socket://127.0.0.1:5555")
+    ap.add_argument("--web", type=int, metavar="ПОРТ",
+                    help="страница управления для телефона")
     args = ap.parse_args()
 
     port = serial.serial_for_url(args.port, baudrate=115200, timeout=0.005)
@@ -125,6 +129,10 @@ def main():
     parser = proto.Parser()
     lines = console.start()
     print(HELP)
+    server = None
+    if args.web:
+        server = web.Server("0.0.0.0", args.web)
+        print(f"страница: http://{web.lan_address()}:{args.web}")
 
     off = False
     try:
@@ -151,6 +159,8 @@ def main():
                     brain.last_rx = time.monotonic()
                     print("отвисли")
             if not off:
+                if server:
+                    server.poll(brain, time.monotonic())
                 brain.tick(time.monotonic())
     except KeyboardInterrupt:
         pass

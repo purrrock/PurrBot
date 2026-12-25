@@ -4,6 +4,7 @@ import unittest
 import proto
 from brain import Brain
 from stm32_emu import Robot
+from web import Control
 
 
 class LinkTest(unittest.TestCase):
@@ -18,6 +19,8 @@ class LinkTest(unittest.TestCase):
         for _ in range(duration // 10):
             self.ms += 10
             if brain_alive:
+                for body in proto.Parser().feed(self.robot.telemetry()):
+                    self.brain.receive(body, self.ms / 1000)
                 self.brain.tick(self.ms / 1000)
             for body in self.rx.feed(bytes(self.wire)):
                 self.robot.frame_in(body, self.ms)
@@ -56,6 +59,26 @@ class LinkTest(unittest.TestCase):
         self.brain.send("H", 0)
         self.run_ms(21_000, brain_alive=False)
         self.assertEqual(self.robot.guard.state, "off")
+
+    def test_web_stop_needs_release(self):
+        control, n = Control(), iter(range(100))
+
+        def page(speed, stop=False):
+            msg = {"id": "a", "n": next(n), "l": speed, "r": speed, "stop": stop}
+            control.apply(self.brain, msg, self.ms / 1000)
+            self.run_ms(100)
+
+        self.run_ms(300)
+        page(500)
+        self.assertEqual(self.robot.wheels, (500, 500))
+        page(500, stop=True)
+        page(500)
+        self.assertEqual(self.robot.wheels, (0, 0))
+        page(0)
+        page(500)
+        self.assertEqual(self.robot.wheels, (500, 500))
+        self.run_ms(600)  # страница пропала
+        self.assertEqual(self.robot.wheels, (0, 0))
 
 
 if __name__ == "__main__":
