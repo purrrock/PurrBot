@@ -11,6 +11,8 @@
  #body{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
  .bump{fill:none;stroke:#777;stroke-width:8;stroke-linecap:round}
  .ok{stroke:#2c4}.hit{stroke:#e22}
+ .tyre{stroke:#444;stroke-width:18;stroke-linecap:round}
+ .tread{stroke:#999;stroke-width:18;stroke-dasharray:5 7}
  .ir{fill:#555;stroke:#bbb;stroke-width:1.5}
  .ir.near{fill:#e22;stroke:#fff}
  #pir{fill:none;stroke:#777;stroke-width:1.5;stroke-dasharray:4 3}
@@ -21,7 +23,7 @@
  #knob{position:absolute;left:50%;top:50%;width:30%;height:30%;border-radius:50%;
        background:#f90c;transform:translate(-50%,-50%);pointer-events:none}
  input{width:80%}
- .act{display:inline-block;width:48%;padding:16px;background:#357;font-size:20px}
+ .act{display:inline-block;width:32%;padding:16px 0;background:#357;font-size:20px}
  button{width:100%;padding:24px;margin-top:16px;border:0;border-radius:12px;
         background:#c22;color:#fff;font-size:28px;touch-action:manipulation}
 </style>
@@ -44,6 +46,9 @@
  <svg id="body" viewBox="0 0 200 200">
   <path id="bl" class="bump" d="M22.1 55A90 90 0 0 1 92 10.4"/>
   <path id="br" class="bump" d="M108 10.4A90 90 0 0 1 177.9 55"/>
+  <path class="tyre" d="M24 72V132M176 72V132"/>
+  <path id="w0" class="tread" d="M24 72V132"/>
+  <path id="w1" class="tread" d="M176 72V132"/>
   <circle id="ir0" class="ir" cx="62" cy="31" r="7"/>
   <circle id="ir1" class="ir" cx="100" cy="21" r="7"/>
   <circle id="ir2" class="ir" cx="138" cy="31" r="7"/>
@@ -56,6 +61,7 @@
 <label>Скорость <span id="val">400</span><br>
 <input id="speed" type="range" min="100" max="1000" step="50" value="400"></label>
 <button id="find" class="act">Найти кота</button>
+<button id="play" class="act">Играть</button>
 <button id="squeak" class="act">Пи-пи</button>
 <button id="stop">СТОП</button>
 <script>
@@ -87,6 +93,7 @@ $('pad').onpointerup = $('pad').onpointercancel = $('pad').onlostpointercapture 
   e => { if (e.pointerId === finger) release(); };
 $('stop').onpointerdown = () => { stop = true; release(); };
 $('find').onclick = () => { cmd = 'find'; send(); };
+$('play').onclick = () => { cmd = 'play'; send(); };
 $('squeak').onclick = () => { cmd = 'squeak'; send(); };
 $('speed').oninput = () => $('val').textContent = $('speed').value;
 document.onvisibilitychange = () => { if (document.hidden) release(); };
@@ -107,8 +114,24 @@ function sensors(s) {
     !live || s.pir == null ? '' : s.pir ? 'motion' : 'idle');
 }
 
+let wheels = [0, 0], before = 0;
+const offset = [0, 0];
+
+// Вперёд - протектор бежит вверх; скорость бега по заданию колеса.
+function spin(t) {
+  const dt = Math.min(0.1, (t - before) / 1000);
+  before = t;
+  wheels.forEach((v, i) => {
+    offset[i] = (offset[i] + v * dt * 0.08) % 12;
+    $('w' + i).style.strokeDashoffset = offset[i];
+  });
+  requestAnimationFrame(spin);
+}
+requestAnimationFrame(spin);
+
 function show(s) {
   sensors(s);
+  wheels = s.alive && s.linked && s.wheels || [0, 0];
   const who = {'-': 'стоим', O: 'телефон / мозг', R: 'пульт', B: 'удар!'};
   let text = !s.alive ? '⚠ мозг не отвечает' : !s.linked ? '⚠ нет связи с STM32' :
     'Управляет: ' + (who[s.source] || s.source);
@@ -139,6 +162,7 @@ async function send() {
     if (sentStop) stop = false;
   } catch {
     sensors();
+    wheels = [0, 0];
     $('status').textContent = '⚠ нет связи с роботом';
   }
   clearTimeout(timer);

@@ -13,6 +13,13 @@ import serial
 import console
 from cat_ai import Obs
 from find_cat import FindCat
+from play import Play
+
+STATES = {"sleep": "жду, пока кот шевельнётся", "look": "ищу: смотрю",
+          "turn": "поворот", "drive": "ищу: переезжаю", "check": "кажется, вижу",
+          "aim": "поворачиваюсь к коту", "found": "нашёл", "search": "высматриваю",
+          "tease": "дразню", "twitch": "дёргаюсь", "dash": "удираю",
+          "escape": "обхожу препятствие", "caught": "поймали!"}
 import proto
 import web
 
@@ -27,6 +34,7 @@ m ЛЕВ ПРАВ [сек]     - скорости колёс -1000..1000
 x или Enter          - стоп
 v ЧИСЛО              - скорость для w s a d
 find                 - найти кота (нужен --camera)
+play                 - игра с котом (нужен --camera)
 p [1-4]              - писк
 hang СЕК             - "зависнуть": пульс пропадает
 off                  - H,0 (выключаюсь) и выход
@@ -60,13 +68,27 @@ class Brain:
         self.find_state = "ищу кота"
         self.log(self.find_state)
 
+    def play(self, now):
+        self.find(now)
+        if self.finder:
+            self.finder = Play()
+            self.find_state = "игра"
+            self.log(self.find_state)
+
+    def wheels(self):
+        """Для анимации на странице: заданные, а не измеренные скорости."""
+        source = self.telemetry.source if self.telemetry else "-"
+        if source == "O" and self.move:
+            return self.move[:2]
+        return {"R": (600, 600), "B": (-600, -600)}.get(source, (0, 0))
+
     def sound(self, number=1):
         if 1 <= number <= 4:
             self.send("B", number)
 
     def cancel_find(self):
         if self.finder:
-            self.finder, self.find_state = None, "поиск отменён"
+            self.finder, self.find_state = None, "режим выключен"
 
     def _find(self, now):
         t = self.telemetry
@@ -79,6 +101,11 @@ class Brain:
                                           bumper=t.bumpers or (3 if t.source == "B" else 0),
                                           ir=t.ir))
         self.move = (act.left, act.right, now + 0.2)
+        if act.squeak:
+            self.sound(1)
+        if isinstance(self.finder, Play):
+            self.find_state = "игра: " + STATES.get(act.state, act.state)
+            return
         if act.state in ("found", "failed"):
             self.find_state = "кот найден" if act.state == "found" else "кота не нашёл"
             self.log(self.find_state)
@@ -153,6 +180,8 @@ class Brain:
                 self.drive(int(args[0]), int(args[1]), duration, now)
             elif name == "p":
                 self.sound(int(args[0]) if args else 1)
+            elif name == "play":
+                self.play(now)
             elif name == "find":
                 self.find(now)
             elif name == "x":

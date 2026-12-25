@@ -34,9 +34,9 @@ class Control:
         cmd = msg.get("cmd")
         if cmd == "squeak":
             brain.sound(1)
-        if cmd == "find" and not msg["stop"]:
+        if cmd in ("find", "play") and not msg["stop"]:
             self.driver = None
-            brain.find(now)
+            (brain.find if cmd == "find" else brain.play)(now)
         elif msg["stop"]:
             brain.stop()
             self.driver = None
@@ -132,7 +132,8 @@ class Server:
             if now - at < STALE_S:
                 self.control.apply(brain, msg, now)
         t = brain.telemetry
-        data = {"linked": brain.linked, "find": brain.find_state}
+        data = {"linked": brain.linked, "find": brain.find_state,
+                "wheels": brain.wheels()}
         if t:
             data.update(bumpers=t.bumpers, fault=t.fault, vbat=t.vbat_mv,
                         source=t.source, pir=t.pir, ir=t.ir)

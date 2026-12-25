@@ -97,6 +97,10 @@ class CatAI:
             self.turn = 1 if obs.bumper & 2 else -1
             if self.state != "sleep":
                 self.enter("escape", now, 1.5)
+        elif obs.ir and self.state == "dash":
+            # STM32 не пустит вперёд: отворачиваем от препятствия.
+            self.turn = -1 if obs.ir & 1 else 1 if obs.ir & 4 else self.turn
+            self.enter("escape", now, 0.6)
         elif self.state == "sleep":
             # Спящего кота не трогаем: нужен движущийся.
             if now >= self.awake_at and (active or pir):

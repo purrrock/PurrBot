@@ -48,6 +48,28 @@ class FindTest(unittest.TestCase):
         bearing, _ = locate((0, 0, 0.001, 100, 1), 640)
         self.assertAlmostEqual(math.degrees(bearing), 80, places=1)
 
+    def test_play_finds_waits_plays_and_searches_again(self):
+        from play import Play
+        game = Play()
+        step = lambda a, b, cat: [game.update(a + i * 0.05, Obs(cat=cat(i * 0.05)))
+                                  for i in range(int((b - a) / 0.05))]
+        step(0, 3, lambda t: (0.0, 1.5))
+        self.assertIsNone(game.finder)
+        self.assertEqual(game.ai.state, "sleep")  # неподвижного не будим
+        step(3, 6, lambda t: (0.0, 1.5 - 0.3 * t))
+        self.assertNotEqual(game.ai.state, "sleep")
+        step(6, 70, lambda t: None)
+        self.assertIsNotNone(game.finder)
+
+    def test_play_in_sim(self):
+        states = set()
+        for seed in range(5):
+            world = World(seed, play=True)
+            while world.t < 600:
+                world.step()
+                states.add(world.action.state)
+        self.assertTrue({"look", "tease", "turn", "dash"} <= states, states)
+
     def test_search_in_sim(self):
         found = 0
         for seed in range(10):
