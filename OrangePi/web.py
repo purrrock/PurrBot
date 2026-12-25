@@ -112,7 +112,7 @@ class Server:
         data = {"linked": brain.linked}
         if t:
             data.update(bumpers=t.bumpers, fault=t.fault, vbat=t.vbat_mv,
-                        source=t.source)
+                        source=t.source, pir=t.pir)
         self._status = (now, data)
 
 

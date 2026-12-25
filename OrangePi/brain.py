@@ -66,10 +66,10 @@ class Brain:
             self.linked = True
             self.log("связь с STM32 есть")
         old = self.telemetry
-        key = lambda x: (x.bumpers, x.fault, x.source, x.off_req)
+        key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir)
         if old is None or key(old) != key(t):
             self.log(f"бампер={t.bumpers} авария={t.fault} "
-                     f"управляет={t.source} off_req={t.off_req}")
+                     f"управляет={t.source} off_req={t.off_req} pir={t.pir}")
         self.telemetry = t
 
     def tick(self, now):

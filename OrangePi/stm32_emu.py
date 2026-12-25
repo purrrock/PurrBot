@@ -11,6 +11,7 @@ import proto
 
 HELP = """bl br bb  - удар бампером (левый, правый, оба)
 r         - нажать / отпустить кнопку пульта "вперёд"
+pir       - движение у датчика PIR: есть / нет
 f         - авария драйвера (nFAULT)
 low       - разряд батареи (off_req; в прошивке пока не реализовано)
 i         - состояние
@@ -75,7 +76,7 @@ class Robot:
         self.wheels = (0, 0)
         self.last_command = 0
         self.bump = None  # (начало, бампер)
-        self.fault = self.off_req = 0
+        self.fault = self.off_req = self.pir = 0
         self.seq = 0
         self.shown = "boot"
 
@@ -122,6 +123,9 @@ class Robot:
                 self.stop("кнопку отпустили")
             elif not self.bump:
                 self._drive("R", (600, 600), now)
+        elif name == "pir":
+            self.pir ^= 1
+            self.log(f"PIR={self.pir}")
         elif name == "f":
             if self.source:
                 self.fault = 1
@@ -164,7 +168,7 @@ class Robot:
         bumpers = self.bump[1] if self.bump and not self.source else 0
         source = "B" if self.bump else self.source or "-"
         body = (f"{self.seq},T,{bumpers},{self.fault},0,0,0,"
-                f"{source},{self.off_req}")
+                f"{source},{self.off_req},{self.pir}")
         self.seq = (self.seq + 1) % 256
         return proto.frame(body)
 

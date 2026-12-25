@@ -32,6 +32,12 @@ class LinkTest(unittest.TestCase):
         self.assertEqual(proto.frame("17,H,1"), b"$17,H,1*C7\n")
         self.assertEqual(list(proto.Parser().feed(b"xx$17,H,1*C8\n")), [])
 
+    def test_pir_telemetry(self):
+        self.robot.command("pir", 0)
+        body = next(proto.Parser().feed(self.robot.telemetry()))
+        self.assertEqual(proto.parse_telemetry(body).pir, 1)
+        self.assertIsNone(proto.parse_telemetry("0,T,0,0,0,0,0,-,0").pir)
+
     def test_drive_and_auto_stop(self):
         self.run_ms(300)
         self.brain.command("w 1", self.ms / 1000)

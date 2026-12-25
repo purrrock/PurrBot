@@ -7,16 +7,44 @@
  body{margin:0;padding:16px;font:18px system-ui,sans-serif;background:#111;color:#eee;
       text-align:center;user-select:none;-webkit-user-select:none}
  #status{min-height:3em}
- #pad{position:relative;width:min(80vw,45vh);aspect-ratio:1;margin:12px auto;
+ #cam{display:block;width:min(92vw,40vh);margin:0 auto;border-radius:12px}
+ #body{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+ .bump{fill:none;stroke:#777;stroke-width:8;stroke-linecap:round}
+ .ok{stroke:#2c4}.hit{stroke:#e22}
+ #pir{fill:none;stroke:#777;stroke-width:1.5;stroke-dasharray:4 3}
+ #pir.idle{fill:#555;stroke:#bbb;stroke-dasharray:none}
+ #pir.motion{fill:#fd0;stroke:#fff;stroke-dasharray:none}
+ #pad{position:relative;width:min(80vw,38vh);aspect-ratio:1;margin:12px auto;
       border-radius:50%;background:#333;touch-action:none}
  #knob{position:absolute;left:50%;top:50%;width:30%;height:30%;border-radius:50%;
-       background:#f90;transform:translate(-50%,-50%);pointer-events:none}
+       background:#f90c;transform:translate(-50%,-50%);pointer-events:none}
  input{width:80%}
  button{width:100%;padding:24px;margin-top:16px;border:0;border-radius:12px;
         background:#c22;color:#fff;font-size:28px;touch-action:manipulation}
 </style>
+<svg id="cam" viewBox="0 0 160 120" role="img" aria-label="Камера (заглушка)">
+ <rect width="160" height="120" fill="#456"/>
+ <rect y="92" width="160" height="28" fill="#765"/>
+ <path d="M112 100q30 2 24-30" fill="none" stroke="#d83" stroke-width="8" stroke-linecap="round"/>
+ <ellipse cx="80" cy="90" rx="34" ry="24" fill="#e94"/>
+ <path d="M56 50l-3-30 22 16zM104 50l3-30-22 16z" fill="#e94"/>
+ <circle cx="80" cy="56" r="28" fill="#e94"/>
+ <g fill="#9e5"><ellipse cx="69" cy="52" rx="6" ry="7"/><ellipse cx="91" cy="52" rx="6" ry="7"/></g>
+ <g fill="#111"><ellipse cx="69" cy="52" rx="2" ry="6"/><ellipse cx="91" cy="52" rx="2" ry="6"/></g>
+ <path d="M76 63h8l-4 5z" fill="#c55"/>
+ <path d="M62 65l-24-4M62 70l-23 4M98 65l24-4M98 70l23 4" stroke="#fff" stroke-width="1"/>
+ <text x="5" y="13" fill="#fff" font-size="9">камера: заглушка</text>
+</svg>
 <div id="status">подключение…</div>
-<div id="pad"><div id="knob"></div></div>
+<div id="pad">
+ <svg id="body" viewBox="0 0 200 200">
+  <path id="bl" class="bump" d="M22.1 55A90 90 0 0 1 92 10.4"/>
+  <path id="br" class="bump" d="M108 10.4A90 90 0 0 1 177.9 55"/>
+  <path id="pir" d="M80 188a20 20 0 0 1 40 0z"/>
+  <text x="100" y="164" fill="#aaa" font-size="12" text-anchor="middle">PIR</text>
+ </svg>
+ <div id="knob"></div>
+</div>
 <label>Скорость <span id="val">400</span><br>
 <input id="speed" type="range" min="100" max="1000" step="50" value="400"></label>
 <button id="stop">СТОП</button>
@@ -52,13 +80,26 @@ $('speed').oninput = () => $('val').textContent = $('speed').value;
 document.onvisibilitychange = () => { if (document.hidden) release(); };
 window.onblur = window.onpagehide = release;
 
+const hitUntil = [0, 0];
+
+function sensors(s) {
+  const live = s && s.alive && s.linked, now = Date.now();
+  ['bl', 'br'].forEach((name, i) => {
+    if (live && s.bumpers & (1 << i)) hitUntil[i] = now + 1000;  // удар короткий
+    $(name).setAttribute('class',
+      'bump ' + (!live ? '' : now < hitUntil[i] ? 'hit' : 'ok'));
+  });
+  $('pir').setAttribute('class',
+    !live || s.pir == null ? '' : s.pir ? 'motion' : 'idle');
+}
+
 function show(s) {
+  sensors(s);
   const who = {'-': 'стоим', O: 'телефон / мозг', R: 'пульт', B: 'удар!'};
   let text = !s.alive ? '⚠ мозг не отвечает' : !s.linked ? '⚠ нет связи с STM32' :
     'Управляет: ' + (who[s.source] || s.source);
   if (s.alive && s.linked) {
-    const side = ['нет', 'левый', 'правый', 'оба'][s.bumpers] || '?';
-    text += '<br>Бампер: ' + side + ' · Батарея: ' +
+    text += '<br>Батарея: ' +
       (s.vbat ? (s.vbat / 1000).toFixed(1) + ' В' : 'не измеряется');
     if (s.fault) text += '<br>⚠ авария драйвера';
   }
@@ -81,6 +122,7 @@ async function send() {
     show(await res.json());
     if (sentStop) stop = false;
   } catch {
+    sensors();
     $('status').textContent = '⚠ нет связи с роботом';
   }
   clearTimeout(timer);

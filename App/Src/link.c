@@ -154,8 +154,9 @@ static void send_telemetry(void)
         source = 'R';
     }
     /* vbat и энкодеры пока не измеряются, off_req не выставляется. */
-    snprintf(body, sizeof body, "%u,T,%u,%u,0,0,0,%c,0",
-             (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u, source);
+    snprintf(body, sizeof body, "%u,T,%u,%u,0,0,0,%c,0,%u",
+             (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u, source,
+             inputs_active(IN_PIR) ? 1u : 0u);
     size_t len = proto_frame(tx, sizeof tx, body);
     if (len > 0) {
         (void)HAL_UART_Transmit_IT(&huart1, (uint8_t *)tx, (uint16_t)len);
