@@ -1,0 +1,207 @@
+"""Симулятор: комната, робот и кот. Нужен только стандартный Python.
+
+python sim.py                  окно; мышью можно двигать кота
+python sim.py --headless 1800  прогон без окна, статистика
+"""
+import argparse
+import collections
+import math
+import random
+
+from cat_ai import CatAI, Obs
+from stm32_emu import Robot
+
+W, H = 4.0, 3.0                      # комната, м
+FURNITURE = [(1.0, 0.7, 1.7, 1.2), (2.7, 1.8, 3.4, 2.2)]  # x1, y1, x2, y2
+R = 0.1                              # радиус робота
+VMAX, BASE = 0.5, 0.15               # м/с при 1000; колея, м
+FOV, RANGE = math.radians(100), 2.5  # камера
+DT = 0.05
+
+
+def wrap(a):
+    return math.atan2(math.sin(a), math.cos(a))
+
+
+def blocked(x, y, r):
+    if not (r <= x <= W - r and r <= y <= H - r):
+        return True
+    return any(math.hypot(x - max(a, min(x, c)), y - max(b, min(y, d))) < r
+               for a, b, c, d in FURNITURE)
+
+
+def visible(x1, y1, x2, y2):
+    n = int(math.hypot(x2 - x1, y2 - y1) / 0.05) + 1
+    return not any(blocked(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, 0)
+                   for i in range(n + 1))
+
+
+class Cat:
+    def __init__(self, rng):
+        self.rng = rng
+        self.x, self.y, self.heading = 3.5, 0.5, math.pi
+        self.mood, self.until, self.interest = "sleep", 20.0, 0.0
+        self.held = False
+
+    def update(self, t, robot, robot_moving):
+        if self.held:
+            self.mood = "idle"
+            return
+        dist = math.hypot(robot[0] - self.x, robot[1] - self.y)
+        sees = dist < 2.0 and visible(self.x, self.y, robot[0], robot[1])
+        if self.mood != "sleep":
+            self.interest += DT * (0.6 if sees and robot_moving else -0.02)
+            self.interest = max(0.0, min(1.0, self.interest))
+        if t >= self.until:
+            if self.interest > 0.5 and sees:
+                self.mood = "stalk" if dist > 0.7 else "pounce"
+                self.until = t + (1.0 if self.mood == "stalk" else 0.6)
+            else:
+                self.mood = self.rng.choices(("idle", "walk", "sleep"), (5, 4, 1))[0]
+                self.until = t + self.rng.uniform(2, 40 if self.mood == "sleep" else 8)
+                self.heading = self.rng.uniform(-math.pi, math.pi)
+        speed = {"walk": 0.25, "stalk": 0.2, "pounce": 1.0}.get(self.mood, 0)
+        if self.mood in ("stalk", "pounce"):
+            self.heading = math.atan2(robot[1] - self.y, robot[0] - self.x)
+        if speed and dist > 0.25:
+            x = self.x + speed * DT * math.cos(self.heading)
+            y = self.y + speed * DT * math.sin(self.heading)
+            if blocked(x, y, 0.15):
+                self.heading += math.pi / 2
+            else:
+                self.x, self.y = x, y
+
+
+class World:
+    def __init__(self, seed=None):
+        rng = random.Random(seed)
+        self.t = 0.0
+        self.x, self.y, self.a = 2.0, 2.0, 0.0
+        self.cat = Cat(rng)
+        self.ai = CatAI(rng=random.Random(rng.random()))
+        self.stm = Robot(guard=False, log=lambda s: None)
+        self.seq = 0
+        self.quiet = False
+        self.action = None
+        self.stats = collections.Counter()
+
+    def observe(self):
+        dx, dy = self.cat.x - self.x, self.cat.y - self.y
+        dist, bearing = math.hypot(dx, dy), wrap(math.atan2(dy, dx) - self.a)
+        seen = (abs(bearing) < FOV / 2 and dist < RANGE
+                and visible(self.x, self.y, self.cat.x, self.cat.y))
+        pir = (self.cat.mood in ("walk", "stalk", "pounce") and dist < 3
+               and abs(wrap(bearing - math.pi)) < math.radians(50)
+               and visible(self.x, self.y, self.cat.x, self.cat.y))
+        bumper = self.stm.bump[1] if self.stm.bump else 0
+        return Obs((bearing, dist) if seen else None, bumper, int(pir), self.quiet)
+
+    def step(self):
+        self.t += DT
+        ms = int(self.t * 1000)
+        self.action = act = self.ai.update(self.t, self.observe())
+        self.stm.frame_in(f"{self.seq},M,{act.left},{act.right}", ms)
+        self.seq = (self.seq + 1) % 256
+        self.stm.update(ms)
+        left, right = (v / 1000 * VMAX for v in self.stm.wheels)
+        a = self.a + (right - left) / BASE * DT
+        v = (left + right) / 2
+        x, y = self.x + v * DT * math.cos(a), self.y + v * DT * math.sin(a)
+        self.a = wrap(a)
+        if not blocked(x, y, R):
+            self.x, self.y = x, y
+        elif not self.stm.bump and v > 0:  # бампер только спереди
+            side = "br" if blocked(self.x + R * math.cos(a - 0.5),
+                                   self.y + R * math.sin(a - 0.5), 0.05) else "bl"
+            self.stm.command(side, ms)
+            self.stats["удары"] += 1
+        before = self.cat.mood
+        self.cat.update(self.t, (self.x, self.y), bool(left or right))
+        if self.cat.mood == "pounce" and before != "pounce":
+            self.stats["прыжки кота"] += 1
+        self.stats["с: " + act.state] += DT
+        if act.squeak:
+            self.stats["писки"] += 1
+
+
+def gui(world):
+    import tkinter as tk
+    S = 200  # пикселей на метр
+    root = tk.Tk()
+    root.title("PurrBot sim: мышь двигает кота, Q - тихие часы")
+    c = tk.Canvas(root, width=W * S, height=H * S, bg="#f4efe6")
+    c.pack()
+    squeak_until = [0.0]
+
+    def px(x, y):
+        return x * S, (H - y) * S
+
+    def circle(x, y, r, **kw):
+        cx, cy = px(x, y)
+        c.create_oval(cx - r * S, cy - r * S, cx + r * S, cy + r * S, **kw)
+
+    def grab(e):
+        world.cat.held = True
+        x, y = e.x / S, H - e.y / S
+        if not blocked(x, y, 0.15):
+            world.cat.x, world.cat.y = x, y
+
+    def release(_):
+        world.cat.held = False
+
+    def toggle_quiet(_):
+        world.quiet = not world.quiet
+
+    c.bind("<Button-1>", grab)
+    c.bind("<B1-Motion>", grab)
+    c.bind("<ButtonRelease-1>", release)
+    root.bind("q", toggle_quiet)
+
+    def frame():
+        world.step()
+        act, cat = world.action, world.cat
+        if act.squeak:
+            squeak_until[0] = world.t + 0.8
+        c.delete("all")
+        for a, b, x, y in FURNITURE:
+            c.create_rectangle(*px(a, y), *px(x, b), fill="#b59f7b")
+        cx, cy = px(world.x, world.y)
+        r = 0.7 * S
+        c.create_arc(cx - r, cy - r, cx + r, cy + r, outline="#aaa",
+                     start=math.degrees(world.a - FOV / 2), extent=math.degrees(FOV))
+        wag = math.sin(world.t * 15) * 0.6 if act.tail else 0
+        tail = world.a + math.pi + wag
+        c.create_line(cx, cy, *px(world.x + 0.22 * math.cos(tail),
+                                  world.y + 0.22 * math.sin(tail)), width=3)
+        circle(world.x, world.y, R, fill="#6a8")
+        c.create_line(cx, cy, *px(world.x + R * math.cos(world.a),
+                                  world.y + R * math.sin(world.a)), width=2)
+        circle(cat.x, cat.y, 0.15, fill="#e9a23b")
+        c.create_text(*px(cat.x, cat.y + 0.22), text=f"{cat.mood} {cat.interest:.0%}")
+        if world.t < squeak_until[0]:
+            c.create_text(cx, cy - 35, text="Пи-Пи", font=("", 14))
+        c.create_text(8, 8, anchor="nw", text=f"робот: {act.state}   t={world.t:.0f} с"
+                      + ("   тихие часы" if world.quiet else ""))
+        root.after(int(DT * 1000), frame)
+
+    frame()
+    root.mainloop()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--headless", type=float, metavar="СЕК")
+    ap.add_argument("--seed", type=int)
+    args = ap.parse_args()
+    world = World(args.seed)
+    if not args.headless:
+        return gui(world)
+    while world.t < args.headless:
+        world.step()
+    for name, value in sorted(world.stats.items()):
+        print(f"{name:14} {value:8.0f}")
+
+
+if __name__ == "__main__":
+    main()
