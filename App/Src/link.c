@@ -141,6 +141,9 @@ static void send_telemetry(void)
     char body[PROTO_MAX_FRAME];
     unsigned bumpers = (inputs_active(IN_BUMP_LEFT) ? 1u : 0u)
                      | (inputs_active(IN_BUMP_RIGHT) ? 2u : 0u);
+    unsigned ir = (inputs_active(IN_IR_LEFT) ? 1u : 0u)
+                | (inputs_active(IN_IR_CENTER) ? 2u : 0u)
+                | (inputs_active(IN_IR_RIGHT) ? 4u : 0u);
     char source = '-';
 
     if (huart1.gState != HAL_UART_STATE_READY) {
@@ -154,9 +157,9 @@ static void send_telemetry(void)
         source = 'R';
     }
     /* vbat и энкодеры пока не измеряются, off_req не выставляется. */
-    snprintf(body, sizeof body, "%u,T,%u,%u,0,0,0,%c,0,%u",
+    snprintf(body, sizeof body, "%u,T,%u,%u,0,0,0,%c,0,%u,%u",
              (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u, source,
-             inputs_active(IN_PIR) ? 1u : 0u);
+             inputs_active(IN_PIR) ? 1u : 0u, ir);
     size_t len = proto_frame(tx, sizeof tx, body);
     if (len > 0) {
         (void)HAL_UART_Transmit_IT(&huart1, (uint8_t *)tx, (uint16_t)len);

@@ -81,6 +81,12 @@ void safety_stop(const char *reason)
     log_printf("stop: %s\r\n", reason);
 }
 
+static bool obstacle(void)
+{
+    return inputs_active(IN_IR_LEFT) || inputs_active(IN_IR_CENTER)
+           || inputs_active(IN_IR_RIGHT);
+}
+
 bool safety_drive(source_t src, int left, int right)
 {
     if (src == SRC_REMOTE && remote_locked) {
@@ -97,6 +103,9 @@ bool safety_drive(source_t src, int left, int right)
                && (inputs_active(IN_BUMP_LEFT) || inputs_active(IN_BUMP_RIGHT))) {
         /* Уже едущее вперёд останавливает safety_update() по фронту бампера. */
         if (!quiet) log_printf("blocked: bumper pressed\r\n");
+    } else if (left + right > 0 && obstacle()) {
+        /* Только вперёд: назад и разворот на месте разрешены. */
+        if (!quiet) log_printf("blocked: obstacle ahead\r\n");
     } else {
         start(src, left, right);
         return true;
@@ -177,6 +186,10 @@ void safety_update(uint32_t pressed)
         buzzer_play(bump_left && bump_right ? SOUND_SCARED : SOUND_SURPRISED);
     } else if (bump_phase != BUMP_IDLE && now - bump_start >= duration[bump_phase]) {
         bump_next(now);
+    }
+
+    if (driving && cur_left + cur_right > 0 && obstacle()) {
+        safety_stop("obstacle");
     }
 
     if (driving && motors_fault()) {

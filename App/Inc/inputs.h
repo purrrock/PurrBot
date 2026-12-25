@@ -12,6 +12,9 @@ typedef enum {
     IN_REMOTE_D2,
     IN_REMOTE_D3,
     IN_PIR,
+    IN_IR_LEFT,
+    IN_IR_CENTER,
+    IN_IR_RIGHT,
     IN_COUNT
 } input_t;
 

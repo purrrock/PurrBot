@@ -11,6 +11,8 @@ import time
 import serial
 
 import console
+from cat_ai import Obs
+from find_cat import FindCat
 import proto
 import web
 
@@ -24,6 +26,7 @@ HELP = """w s a d [сек]        - ехать (по умолчанию 1 с)
 m ЛЕВ ПРАВ [сек]     - скорости колёс -1000..1000
 x или Enter          - стоп
 v ЧИСЛО              - скорость для w s a d
+find                 - найти кота (нужен --camera)
 hang СЕК             - "зависнуть": пульс пропадает
 off                  - H,0 (выключаюсь) и выход
 q                    - выход без H,0"""
@@ -42,6 +45,33 @@ class Brain:
         self.telemetry = None
         self.last_rx = None
         self.linked = False
+        self.finder = None  # режим "Найди кота"
+        self.cat = None     # (время кадра, (угол, расстояние))
+        self.camera = None
+
+    def find(self, now):
+        if not self.camera or not self.linked:
+            self.log("нужны камера (--camera) и связь с STM32")
+            return
+        self.finder, self.cat = FindCat(), None
+        self.log("ищу кота")
+
+    def _find(self, now):
+        t = self.telemetry
+        if not t or t.source == "R":
+            self.finder = self.move = None  # пульт отменяет поиск
+            return
+        fresh = self.cat and now - self.cat[0] < 0.5
+        act = self.finder.update(now, Obs(cat=self.cat[1] if fresh else None,
+                                          bumper=t.bumpers or (3 if t.source == "B" else 0),
+                                          ir=t.ir))
+        self.move = (act.left, act.right, now + 0.2)
+        if act.state in ("found", "failed"):
+            self.log("кот найден" if act.state == "found" else "кота не нашёл")
+            if act.state == "found":
+                self.camera.save("found.jpg")
+            self.finder = None
+            self.move = (0, 0, now)
 
     def send(self, *fields):
         self.send_bytes(proto.frame(",".join(map(str, (self.seq, *fields)))))
@@ -50,11 +80,12 @@ class Brain:
     def drive(self, left, right, duration, now):
         clamp = lambda v: max(-1000, min(1000, v))
         duration = max(0.0, min(MAX_DURATION_S, duration))
+        self.finder = None
         self.move = (clamp(left), clamp(right), now + duration)
         self.next_motors = now
 
     def stop(self):
-        self.move = None
+        self.finder = self.move = None
         self.send("S")
 
     def receive(self, body, now):
@@ -66,22 +97,24 @@ class Brain:
             self.linked = True
             self.log("связь с STM32 есть")
         old = self.telemetry
-        key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir)
+        key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir, x.ir)
         if old is None or key(old) != key(t):
             self.log(f"бампер={t.bumpers} авария={t.fault} "
-                     f"управляет={t.source} off_req={t.off_req} pir={t.pir}")
+                     f"управляет={t.source} off_req={t.off_req} pir={t.pir} ик={t.ir}")
         self.telemetry = t
 
     def tick(self, now):
         """Вызывается из главного цикла: завис цикл - пропал и пульс."""
         if self.linked and now - self.last_rx > LINK_LOST_S:
             self.linked = False
-            self.move = None  # после восстановления сами не поедем
+            self.finder = self.move = None  # после восстановления сами не поедем
             self.telemetry = None
             self.log("нет телеметрии от STM32")
         if now >= self.next_beat:
             self.next_beat = now + HEARTBEAT_S
             self.send("H", 1)
+        if self.finder:
+            self._find(now)
         if self.move and now >= self.next_motors:
             left, right, until = self.move
             if now >= until:
@@ -101,6 +134,8 @@ class Brain:
             elif name == "m":
                 duration = float(args[2]) if len(args) > 2 else 1.0
                 self.drive(int(args[0]), int(args[1]), duration, now)
+            elif name == "find":
+                self.find(now)
             elif name == "x":
                 self.stop()
             elif name == "v":
@@ -122,11 +157,16 @@ def main():
     ap.add_argument("--port", default="socket://127.0.0.1:5555")
     ap.add_argument("--web", type=int, metavar="ПОРТ",
                     help="страница управления для телефона")
+    ap.add_argument("--camera", metavar="N",
+                    help="номер камеры или видеофайл для режима find")
     args = ap.parse_args()
 
     port = serial.serial_for_url(args.port, baudrate=115200, timeout=0.005)
     brain = Brain(port.write)
     parser = proto.Parser()
+    if args.camera is not None:
+        import vision  # OpenCV нужен только с камерой
+        brain.camera = vision.Camera(args.camera)
     lines = console.start()
     print(HELP)
     server = None
@@ -145,6 +185,8 @@ def main():
                 print("STM32 просит выключиться")
                 off = True
                 break
+            if brain.camera:
+                brain.cat = brain.camera.latest
             while not lines.empty():
                 result = brain.command(lines.get(), now)
                 if result == "quit":
@@ -154,7 +196,7 @@ def main():
                 elif result:  # hang
                     print("зависли...")
                     time.sleep(result[1])
-                    brain.move = None
+                    brain.finder = brain.move = None
                     port.reset_input_buffer()
                     brain.last_rx = time.monotonic()
                     print("отвисли")

@@ -1,0 +1,41 @@
+import unittest
+
+from brain import Brain
+from cat_ai import Obs
+from find_cat import FindCat
+from proto import parse_telemetry
+from sim import World
+
+
+class FindTest(unittest.TestCase):
+    def test_single_frame_is_not_enough(self):
+        ai = FindCat()
+        ai.update(0, Obs(cat=(0.0, 1.0)))
+        self.assertNotEqual(ai.update(2, Obs()).state, "found")
+
+    def test_found_stops(self):
+        ai = FindCat()
+        for i in range(20):
+            act = ai.update(i * 0.05, Obs(cat=(0.0, 1.0)))
+        self.assertEqual((act.state, act.left, act.right), ("found", 0, 0))
+
+    def test_ir_field_and_manual_cancel(self):
+        self.assertEqual(parse_telemetry("0,T,0,0,0,0,0,-,0,0,5").ir, 5)
+        brain = Brain(lambda b: None, log=lambda s: None)
+        brain.finder = FindCat()
+        brain.stop()
+        self.assertIsNone(brain.finder)
+
+    def test_search_in_sim(self):
+        found = 0
+        for seed in range(10):
+            world = World(seed, find=True)
+            while world.t < 185 and not (world.action and world.action.state in ("found", "failed")):
+                world.step()
+            found += world.action.state == "found"
+        print("найдено", found, "из 10")
+        self.assertGreaterEqual(found, 7)
+
+
+if __name__ == "__main__":
+    unittest.main()

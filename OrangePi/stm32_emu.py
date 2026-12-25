@@ -11,6 +11,7 @@ import proto
 
 HELP = """bl br bb  - удар бампером (левый, правый, оба)
 r         - нажать / отпустить кнопку пульта "вперёд"
+il ic ir  - препятствие перед ИК-датчиком: есть / нет
 pir       - движение у датчика PIR: есть / нет
 f         - авария драйвера (nFAULT)
 low       - разряд батареи (off_req; в прошивке пока не реализовано)
@@ -76,11 +77,13 @@ class Robot:
         self.wheels = (0, 0)
         self.last_command = 0
         self.bump = None  # (начало, бампер)
-        self.fault = self.off_req = self.pir = 0
+        self.fault = self.off_req = self.pir = self.ir = 0
         self.seq = 0
         self.shown = "boot"
 
     def _drive(self, source, wheels, now):
+        if self.ir and sum(wheels) > 0:
+            return
         if (self.source, self.wheels) != (source, wheels):
             self.log(f"моторы L={wheels[0]} R={wheels[1]} ({source})")
         self.source, self.wheels, self.last_command = source, wheels, now
@@ -123,6 +126,9 @@ class Robot:
                 self.stop("кнопку отпустили")
             elif not self.bump:
                 self._drive("R", (600, 600), now)
+        elif name in ("il", "ic", "ir"):
+            self.ir ^= {"il": 1, "ic": 2, "ir": 4}[name]
+            self.log(f"ИК={self.ir}")
         elif name == "pir":
             self.pir ^= 1
             self.log(f"PIR={self.pir}")
@@ -139,6 +145,8 @@ class Robot:
             self.log(HELP)
 
     def update(self, now):
+        if self.source and self.ir and sum(self.wheels) > 0:
+            self.stop("препятствие")
         if self.bump:
             age = now - self.bump[0]
             turn = (-600, 600) if self.bump[1] == 2 else (600, -600)
@@ -168,7 +176,7 @@ class Robot:
         bumpers = self.bump[1] if self.bump and not self.source else 0
         source = "B" if self.bump else self.source or "-"
         body = (f"{self.seq},T,{bumpers},{self.fault},0,0,0,"
-                f"{source},{self.off_req},{self.pir}")
+                f"{source},{self.off_req},{self.pir},{self.ir}")
         self.seq = (self.seq + 1) % 256
         return proto.frame(body)
 

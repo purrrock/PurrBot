@@ -4,6 +4,7 @@
 #include "main.h"
 
 #define BUMP_DEBOUNCE_MS   20u
+#define IR_DEBOUNCE_MS     20u
 /*
  * Дребезг пульта под вопросом: 0 — фильтр выключен. Если в логе на одно
  * нажатие приходит несколько on/off с разницей в десятки мс, поставить 20–50.
@@ -26,6 +27,10 @@ static const config_t config[IN_COUNT] = {
     [IN_REMOTE_D2]  = {REMOTE_D2_GPIO_Port, REMOTE_D2_Pin, GPIO_PIN_SET, REMOTE_DEBOUNCE_MS, "remote D2"},
     [IN_REMOTE_D3]  = {REMOTE_D3_GPIO_Port, REMOTE_D3_Pin, GPIO_PIN_SET, REMOTE_DEBOUNCE_MS, "remote D3"},
     [IN_PIR]        = {PIR_GPIO_Port, PIR_Pin, GPIO_PIN_SET, 0u, "pir"},
+    /* LM393: 0 - есть препятствие. Отключённый датчик читается как "свободно". */
+    [IN_IR_LEFT]    = {IR_LEFT_GPIO_Port, IR_LEFT_Pin, GPIO_PIN_RESET, IR_DEBOUNCE_MS, "ir L"},
+    [IN_IR_CENTER]  = {IR_CENTER_GPIO_Port, IR_CENTER_Pin, GPIO_PIN_RESET, IR_DEBOUNCE_MS, "ir C"},
+    [IN_IR_RIGHT]   = {IR_RIGHT_GPIO_Port, IR_RIGHT_Pin, GPIO_PIN_RESET, IR_DEBOUNCE_MS, "ir R"},
 };
 
 static struct {

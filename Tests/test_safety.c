@@ -108,6 +108,17 @@ int main(void)
     assert(!safety_drive(SRC_BRAIN, 300, 300));
     safety_stop("test");
 
+    /* ИК: вперёд нельзя, назад и разворот можно. */
+    assert(safety_drive(SRC_TERMINAL, 100, 100));
+    in[IN_IR_LEFT] = true;
+    run(1);
+    assert(!safety_moving());
+    assert(!safety_drive(SRC_TERMINAL, 100, 100));
+    assert(safety_drive(SRC_TERMINAL, -100, 100));
+    assert(safety_drive(SRC_TERMINAL, -100, -100));
+    safety_stop("test");
+    in[IN_IR_LEFT] = false;
+
     puts("safety: OK");
     return 0;
 }

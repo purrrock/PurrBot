@@ -54,11 +54,12 @@ class Telemetry:
     source: str
     off_req: int
     pir: int | None = None  # None: прошивка без этого поля
+    ir: int = 0  # биты: 1 левый, 2 центр, 4 правый
 
 
 def parse_telemetry(body: str):
     f = body.split(",")
-    if len(f) not in (9, 10) or f[1] != "T":
+    if len(f) not in (9, 10, 11) or f[1] != "T":
         return None
     try:
         return Telemetry(*map(int, f[2:7]), f[7], int(f[8]), *map(int, f[9:]))

@@ -9,6 +9,7 @@ import math
 import random
 
 from cat_ai import CatAI, Obs
+from find_cat import FindCat
 from stm32_emu import Robot
 
 W, H = 4.0, 3.0                      # комната, м
@@ -73,12 +74,12 @@ class Cat:
 
 
 class World:
-    def __init__(self, seed=None):
+    def __init__(self, seed=None, find=False):
         rng = random.Random(seed)
         self.t = 0.0
         self.x, self.y, self.a = 2.0, 2.0, 0.0
         self.cat = Cat(rng)
-        self.ai = CatAI(rng=random.Random(rng.random()))
+        self.ai = (FindCat if find else CatAI)(rng=random.Random(rng.random()))
         self.stm = Robot(guard=False, log=lambda s: None)
         self.seq = 0
         self.quiet = False
@@ -94,7 +95,19 @@ class World:
                and abs(wrap(bearing - math.pi)) < math.radians(50)
                and visible(self.x, self.y, self.cat.x, self.cat.y))
         bumper = self.stm.bump[1] if self.stm.bump else 0
-        return Obs((bearing, dist) if seen else None, bumper, int(pir), self.quiet)
+        return Obs((bearing, dist) if seen else None, bumper, int(pir), self.quiet,
+                   self.ir())
+
+    def ir(self):
+        """Три луча по 15 см от корпуса: левый, центр, правый."""
+        bits = 0
+        for bit, side in ((1, 0.6), (2, 0.0), (4, -0.6)):
+            a = self.a + side
+            if (blocked(self.x + 0.25 * math.cos(a), self.y + 0.25 * math.sin(a), 0)
+                    or math.hypot(self.x + 0.2 * math.cos(a) - self.cat.x,
+                                  self.y + 0.2 * math.sin(a) - self.cat.y) < 0.15):
+                bits |= bit
+        return bits
 
     def step(self):
         self.t += DT
@@ -102,6 +115,7 @@ class World:
         self.action = act = self.ai.update(self.t, self.observe())
         self.stm.frame_in(f"{self.seq},M,{act.left},{act.right}", ms)
         self.seq = (self.seq + 1) % 256
+        self.stm.ir = self.ir()
         self.stm.update(ms)
         left, right = (v / 1000 * VMAX for v in self.stm.wheels)
         a = self.a + (right - left) / BASE * DT
@@ -193,12 +207,16 @@ def main():
                                  formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--headless", type=float, metavar="СЕК")
     ap.add_argument("--seed", type=int)
+    ap.add_argument("--find", action="store_true", help='режим "Найди кота"')
     args = ap.parse_args()
-    world = World(args.seed)
+    world = World(args.seed, args.find)
     if not args.headless:
         return gui(world)
     while world.t < args.headless:
         world.step()
+        if args.find and world.action.state in ("found", "failed"):
+            print(f"{world.action.state} за {world.t:.0f} с")
+            break
     for name, value in sorted(world.stats.items()):
         print(f"{name:14} {value:8.0f}")
 

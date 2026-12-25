@@ -15,6 +15,7 @@ class Obs:
     bumper: int = 0           # биты: 1 левый, 2 правый
     pir: int = 0              # датчик сзади
     quiet: bool = False       # тихие часы
+    ir: int = 0               # биты: 1 левый, 2 центр, 4 правый
 
 
 @dataclass
