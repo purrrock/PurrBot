@@ -1,9 +1,0 @@
-Traceback (most recent call last):
-  File "/data/data/com.termux/files/home/PurrBot/OrangePi/stm32_emu.py", line 238, in <module>
-    main()
-    ~~~~^^
-  File "/data/data/com.termux/files/home/PurrBot/OrangePi/stm32_emu.py", line 194, in main
-    server = socket.create_server(("127.0.0.1", args.port))
-  File "/data/data/com.termux/files/usr/lib/python3.14/socket.py", line 965, in create_server
-    raise error(err.errno, msg) from None
-OSError: [Errno 98] Address already in use (while attempting to bind on address ('127.0.0.1', 5555))
