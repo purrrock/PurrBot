@@ -1,0 +1,171 @@
+"""Программа "мозга": пульс H, команды M, приём телеметрии.
+
+На ПК:       python brain.py --port socket://127.0.0.1:5555   (эмулятор)
+             python brain.py --port COM5                      (Blue Pill, PA9/PA10)
+На Orange Pi: python brain.py --port /dev/ttyS<N>
+"""
+import argparse
+import time
+
+import serial
+
+import console
+import proto
+
+HEARTBEAT_S = 0.2
+MOTORS_S = 0.05   # повтор M
+LINK_LOST_S = 0.5
+MAX_DURATION_S = 10.0
+
+MOVES = {"w": (1, 1), "s": (-1, -1), "a": (-1, 1), "d": (1, -1)}
+HELP = """w s a d [сек]        - ехать (по умолчанию 1 с)
+m ЛЕВ ПРАВ [сек]     - скорости колёс -1000..1000
+x или Enter          - стоп
+v ЧИСЛО              - скорость для w s a d
+hang СЕК             - "зависнуть": пульс пропадает
+off                  - H,0 (выключаюсь) и выход
+q                    - выход без H,0"""
+
+
+class Brain:
+    """Без ввода-вывода: время передаётся снаружи, кадры уходят в send()."""
+
+    def __init__(self, send, log=print):
+        self.send_bytes = send
+        self.log = log
+        self.seq = 0
+        self.speed = 400
+        self.move = None  # (left, right, до какого времени)
+        self.next_beat = self.next_motors = 0.0
+        self.telemetry = None
+        self.last_rx = None
+        self.linked = False
+
+    def send(self, *fields):
+        self.send_bytes(proto.frame(",".join(map(str, (self.seq, *fields)))))
+        self.seq = (self.seq + 1) % 256
+
+    def drive(self, left, right, duration, now):
+        clamp = lambda v: max(-1000, min(1000, v))
+        duration = max(0.0, min(MAX_DURATION_S, duration))
+        self.move = (clamp(left), clamp(right), now + duration)
+        self.next_motors = now
+
+    def stop(self):
+        self.move = None
+        self.send("S")
+
+    def receive(self, body, now):
+        t = proto.parse_telemetry(body)
+        if t is None:
+            return
+        self.last_rx = now
+        if not self.linked:
+            self.linked = True
+            self.log("связь с STM32 есть")
+        old = self.telemetry
+        key = lambda x: (x.bumpers, x.fault, x.source, x.off_req)
+        if old is None or key(old) != key(t):
+            self.log(f"бампер={t.bumpers} авария={t.fault} "
+                     f"управляет={t.source} off_req={t.off_req}")
+        self.telemetry = t
+
+    def tick(self, now):
+        """Вызывается из главного цикла: завис цикл - пропал и пульс."""
+        if self.linked and now - self.last_rx > LINK_LOST_S:
+            self.linked = False
+            self.move = None  # после восстановления сами не поедем
+            self.telemetry = None
+            self.log("нет телеметрии от STM32")
+        if now >= self.next_beat:
+            self.next_beat = now + HEARTBEAT_S
+            self.send("H", 1)
+        if self.move and now >= self.next_motors:
+            left, right, until = self.move
+            if now >= until:
+                # M,0,0, а не S: S остановил бы и пульт, и реакцию на удар
+                self.move = None
+                left = right = 0
+            self.next_motors = now + MOTORS_S
+            self.send("M", left, right)
+
+    def command(self, line, now):
+        """Возвращает "quit", "off", ("hang", сек) или None."""
+        name, *args = line.split() or ["x"]
+        try:
+            if name in MOVES:
+                left, right = (k * self.speed for k in MOVES[name])
+                self.drive(left, right, float(args[0]) if args else 1.0, now)
+            elif name == "m":
+                duration = float(args[2]) if len(args) > 2 else 1.0
+                self.drive(int(args[0]), int(args[1]), duration, now)
+            elif name == "x":
+                self.stop()
+            elif name == "v":
+                self.speed = max(0, min(1000, int(args[0])))
+            elif name == "hang":
+                return "hang", float(args[0])
+            elif name in ("q", "off"):
+                return "quit" if name == "q" else "off"
+            else:
+                self.log(HELP)
+        except (ValueError, IndexError):
+            self.log(HELP)
+        return None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--port", default="socket://127.0.0.1:5555")
+    args = ap.parse_args()
+
+    port = serial.serial_for_url(args.port, baudrate=115200, timeout=0.005)
+    brain = Brain(port.write)
+    parser = proto.Parser()
+    lines = console.start()
+    print(HELP)
+
+    off = False
+    try:
+        while not off:
+            data = port.read(256)
+            now = time.monotonic()
+            for body in parser.feed(data):
+                brain.receive(body, now)
+            if brain.telemetry and brain.telemetry.off_req:
+                print("STM32 просит выключиться")
+                off = True
+                break
+            while not lines.empty():
+                result = brain.command(lines.get(), now)
+                if result == "quit":
+                    return
+                if result == "off":
+                    off = True
+                elif result:  # hang
+                    print("зависли...")
+                    time.sleep(result[1])
+                    brain.move = None
+                    port.reset_input_buffer()
+                    brain.last_rx = time.monotonic()
+                    print("отвисли")
+            if not off:
+                brain.tick(time.monotonic())
+    except KeyboardInterrupt:
+        pass
+    except serial.SerialException as e:
+        raise SystemExit(f"порт потерян: {e}")  # systemd перезапустит
+    finally:
+        try:
+            brain.send("M", 0, 0)
+            if off:
+                brain.send("H", 0)  # здесь позже будет shutdown Orange Pi
+            port.flush()
+            port.close()
+        except (serial.SerialException, OSError):
+            pass
+
+
+if __name__ == "__main__":
+    main()

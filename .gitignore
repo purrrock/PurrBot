@@ -56,3 +56,5 @@ dkms.conf
 
 # STM32
 /build
+# Python
+__pycache__/

@@ -1,0 +1,65 @@
+"""Кадры UART по Docs/Protocol.md (та же логика, что в App/Src/proto.c)."""
+import re
+from dataclasses import dataclass
+
+MAX_FRAME = 64  # вместе с '$' и '\n'
+
+
+def crc8(data: bytes) -> int:
+    """CRC-8/SMBUS."""
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07 if crc & 0x80 else crc << 1) & 0xFF
+    return crc
+
+
+def frame(body: str) -> bytes:
+    data = body.encode("ascii")
+    return b"$%s*%02X\n" % (data, crc8(data))
+
+
+class Parser:
+    """Байты на входе, тела кадров с верной CRC на выходе."""
+
+    def __init__(self):
+        self._buf = None  # None - ждём '$'
+
+    def feed(self, data: bytes):
+        for byte in data:
+            if byte == ord("$"):
+                self._buf = bytearray()
+            elif self._buf is None or byte == ord("\r"):
+                continue
+            elif byte != ord("\n"):
+                if len(self._buf) >= MAX_FRAME - 2:
+                    self._buf = None
+                else:
+                    self._buf.append(byte)
+            else:
+                buf, self._buf = bytes(self._buf), None
+                match = re.fullmatch(rb"(.*)\*([0-9A-F]{2})", buf, re.S)
+                if match and crc8(match[1]) == int(match[2], 16):
+                    yield match[1].decode("ascii", "replace")
+
+
+@dataclass(frozen=True)
+class Telemetry:
+    bumpers: int
+    fault: int
+    vbat_mv: int
+    enc_left: int
+    enc_right: int
+    source: str
+    off_req: int
+
+
+def parse_telemetry(body: str):
+    f = body.split(",")
+    if len(f) != 9 or f[1] != "T":
+        return None
+    try:
+        return Telemetry(*map(int, f[2:7]), f[7], int(f[8]))
+    except ValueError:
+        return None
