@@ -2,8 +2,9 @@ import unittest
 
 from brain import Brain
 from cat_ai import Obs
-from find_cat import FindCat
-from proto import parse_telemetry
+from find_cat import HOLD_S, FindCat
+from play import Play
+from proto import Telemetry, parse_telemetry
 from sim import World
 
 
@@ -18,6 +19,28 @@ class FindTest(unittest.TestCase):
         for i in range(20):
             act = ai.update(i * 0.05, Obs(cat=(0.0, 1.0)))
         self.assertEqual((act.state, act.left, act.right), ("found", 0, 0))
+
+    def test_two_slow_frames_are_enough(self):
+        ai = FindCat()
+        act = None
+        for i in range(10):  # один кадр держат 0,45 с — этого мало
+            act = ai.update(i * 0.05, Obs(cat=(0.0, 1.2)))
+        self.assertNotEqual(act.state, "found")
+        self.assertEqual(ai.update(2.0, Obs(cat=(0.0, 1.2))).state, "found")
+
+    def test_long_gap_starts_over(self):
+        ai = FindCat()
+        ai.update(0.0, Obs(cat=(0.0, 1.2)))
+        late = ai.update(HOLD_S + 1, Obs(cat=(0.0, 1.2)))
+        self.assertNotEqual(late.state, "found")
+
+    def test_pir_wakes_play(self):
+        brain = Brain(lambda b: None, log=lambda s: None)
+        brain.finder = Play()
+        brain.finder.finder = None
+        brain.telemetry = Telemetry(0, 0, 0, 0, 0, "O", 0, 1)
+        brain._find(4.0)
+        self.assertEqual(brain.finder.ai.state, "search")
 
     def test_ir_field_and_manual_cancel(self):
         self.assertEqual(parse_telemetry("0,T,0,0,0,0,0,-,0,0,5").ir, 5)

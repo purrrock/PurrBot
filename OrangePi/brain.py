@@ -27,6 +27,9 @@ HEARTBEAT_S = 0.2
 MOTORS_S = 0.05   # повтор M
 LINK_LOST_S = 0.5
 MAX_DURATION_S = 10.0
+# Один и тот же кадр дольше этого не кормим в поиск: иначе шум копится до
+# find_cat.SURE_S. Редкие кадры (раз в 1–3 с) стыкует find_cat.HOLD_S.
+CAT_FRESH_S = 0.5
 
 MOVES = {"w": (1, 1), "s": (-1, -1), "a": (-1, 1), "d": (1, -1)}
 HELP = """w s a d [сек]        - ехать (по умолчанию 1 с)
@@ -96,10 +99,10 @@ class Brain:
             self.cancel_find()  # пульт отменяет поиск
             self.move = None
             return
-        fresh = self.cat and now - self.cat[0] < 0.5
+        fresh = self.cat and now - self.cat[0] < CAT_FRESH_S
         act = self.finder.update(now, Obs(cat=self.cat[1] if fresh else None,
                                           bumper=t.bumpers or (3 if t.source == "B" else 0),
-                                          ir=t.ir))
+                                          pir=t.pir or 0, ir=t.ir))
         self.move = (act.left, act.right, now + 0.2)
         if act.squeak:
             self.sound(1)

@@ -7,6 +7,9 @@ GIVE_UP_S = 180.0
 STEPS = 8           # поворотов на месте до переезда
 TURN_S, LOOK_S = 0.4, 1.2
 TURN, FWD = 350, 450
+SEEN_S = 0.6        # после кадра ещё поворачиваемся к коту
+SURE_S = 0.5        # непрерывный взгляд: один кадр, повторённый полсекунды
+HOLD_S = 3.0        # дырка между кадрами медленного детектора; дольше — сброс
 
 
 class FindCat:
@@ -16,6 +19,7 @@ class FindCat:
         self.state, self.since, self.length = "look", 0.0, LOOK_S
         self.side, self.steps = 1, 0
         self.first = self.last = None  # с какого и по какое время виден кот
+        self.hits = 0                   # отдельные кадры, не тики цикла
         self.cat = None
 
     def enter(self, state, now, length=0.0):
@@ -25,10 +29,15 @@ class FindCat:
         if self.start is None:
             self.start, self.since = now, now
         if obs.cat:
-            if self.last is None or now - self.last > 0.6:
-                self.first = now
+            # Непрерывный взгляд копится в одном кадре. Новый кадр — это дырка
+            # дольше SEEN_S. Дырка дольше HOLD_S — уже другой поиск.
+            gap = None if self.last is None else now - self.last
+            if gap is None or gap > HOLD_S:
+                self.first, self.hits = now, 1
+            elif gap > SEEN_S:
+                self.hits += 1
             self.last, self.cat = now, obs.cat
-        seen = self.last is not None and now - self.last <= 0.6
+        seen = self.last is not None and now - self.last <= SEEN_S
         over = now - self.since >= self.length
 
         if self.state in ("found", "failed"):
@@ -36,8 +45,8 @@ class FindCat:
         elif now - self.start > GIVE_UP_S:
             self.enter("failed", now)
         elif seen:
-            # Подтверждаем: один кадр может быть ошибкой.
-            sure = self.last - self.first >= 0.5
+            # Один короткий кадр может быть ошибкой.
+            sure = self.hits >= 2 or self.last - self.first >= SURE_S
             if sure and abs(self.cat[0]) < 0.25:
                 self.enter("found", now)
             elif sure and (self.state != "aim" or over):
