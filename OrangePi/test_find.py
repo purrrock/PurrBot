@@ -26,6 +26,28 @@ class FindTest(unittest.TestCase):
         brain.stop()
         self.assertIsNone(brain.finder)
 
+    def test_page_commands(self):
+        from web import Control, parse
+        from stm32_emu import Robot
+        from proto import Parser
+        sent, log = bytearray(), []
+        brain = Brain(sent.extend, log=lambda s: None)
+        msg = parse(b'{"id":"a","n":1,"l":0,"r":0,"cmd":"squeak"}')
+        Control().apply(brain, msg, 0)
+        robot = Robot(log=log.append)
+        for body in Parser().feed(bytes(sent)):
+            robot.frame_in(body, 0)
+        self.assertIn("звук 1", log)
+
+    def test_wide_lens(self):
+        try:
+            from vision import locate
+        except ImportError:
+            self.skipTest("нет OpenCV")
+        import math
+        bearing, _ = locate((0, 0, 0.001, 100, 1), 640)
+        self.assertAlmostEqual(math.degrees(bearing), 80, places=1)
+
     def test_search_in_sim(self):
         found = 0
         for seed in range(10):

@@ -27,6 +27,7 @@ m ЛЕВ ПРАВ [сек]     - скорости колёс -1000..1000
 x или Enter          - стоп
 v ЧИСЛО              - скорость для w s a d
 find                 - найти кота (нужен --camera)
+p [1-4]              - писк
 hang СЕК             - "зависнуть": пульс пропадает
 off                  - H,0 (выключаюсь) и выход
 q                    - выход без H,0"""
@@ -48,18 +49,30 @@ class Brain:
         self.finder = None  # режим "Найди кота"
         self.cat = None     # (время кадра, (угол, расстояние))
         self.camera = None
+        self.find_state = ""  # для страницы
 
     def find(self, now):
         if not self.camera or not self.linked:
-            self.log("нужны камера (--camera) и связь с STM32")
+            self.find_state = "нужны камера и связь с STM32"
+            self.log(self.find_state)
             return
         self.finder, self.cat = FindCat(), None
-        self.log("ищу кота")
+        self.find_state = "ищу кота"
+        self.log(self.find_state)
+
+    def sound(self, number=1):
+        if 1 <= number <= 4:
+            self.send("B", number)
+
+    def cancel_find(self):
+        if self.finder:
+            self.finder, self.find_state = None, "поиск отменён"
 
     def _find(self, now):
         t = self.telemetry
         if not t or t.source == "R":
-            self.finder = self.move = None  # пульт отменяет поиск
+            self.cancel_find()  # пульт отменяет поиск
+            self.move = None
             return
         fresh = self.cat and now - self.cat[0] < 0.5
         act = self.finder.update(now, Obs(cat=self.cat[1] if fresh else None,
@@ -67,9 +80,11 @@ class Brain:
                                           ir=t.ir))
         self.move = (act.left, act.right, now + 0.2)
         if act.state in ("found", "failed"):
-            self.log("кот найден" if act.state == "found" else "кота не нашёл")
+            self.find_state = "кот найден" if act.state == "found" else "кота не нашёл"
+            self.log(self.find_state)
             if act.state == "found":
                 self.camera.save("found.jpg")
+                self.sound(4)
             self.finder = None
             self.move = (0, 0, now)
 
@@ -80,12 +95,13 @@ class Brain:
     def drive(self, left, right, duration, now):
         clamp = lambda v: max(-1000, min(1000, v))
         duration = max(0.0, min(MAX_DURATION_S, duration))
-        self.finder = None
+        self.cancel_find()
         self.move = (clamp(left), clamp(right), now + duration)
         self.next_motors = now
 
     def stop(self):
-        self.finder = self.move = None
+        self.cancel_find()
+        self.move = None
         self.send("S")
 
     def receive(self, body, now):
@@ -107,7 +123,8 @@ class Brain:
         """Вызывается из главного цикла: завис цикл - пропал и пульс."""
         if self.linked and now - self.last_rx > LINK_LOST_S:
             self.linked = False
-            self.finder = self.move = None  # после восстановления сами не поедем
+            self.cancel_find()
+            self.move = None  # после восстановления сами не поедем
             self.telemetry = None
             self.log("нет телеметрии от STM32")
         if now >= self.next_beat:
@@ -134,6 +151,8 @@ class Brain:
             elif name == "m":
                 duration = float(args[2]) if len(args) > 2 else 1.0
                 self.drive(int(args[0]), int(args[1]), duration, now)
+            elif name == "p":
+                self.sound(int(args[0]) if args else 1)
             elif name == "find":
                 self.find(now)
             elif name == "x":
@@ -196,7 +215,8 @@ def main():
                 elif result:  # hang
                     print("зависли...")
                     time.sleep(result[1])
-                    brain.finder = brain.move = None
+                    brain.cancel_find()
+                    brain.move = None
                     port.reset_input_buffer()
                     brain.last_rx = time.monotonic()
                     print("отвисли")

@@ -8,13 +8,14 @@
 /* Кадры UART Blue Pill <-> Orange Pi, см. Docs/Protocol.md. Без HAL. */
 #define PROTO_MAX_FRAME 64 /* вместе с '$' и '\n' */
 
-typedef enum { MSG_MOTORS, MSG_STOP, MSG_HEARTBEAT } msg_type_t;
+typedef enum { MSG_MOTORS, MSG_STOP, MSG_HEARTBEAT, MSG_SOUND } msg_type_t;
 
 typedef struct {
     msg_type_t type;
     uint8_t seq;
     int left, right; /* MSG_MOTORS: -1000..1000 */
     int state;       /* MSG_HEARTBEAT: 1 - работаю, 0 - выключаюсь */
+    int sound;       /* MSG_SOUND: 1..4, как команды терминала */
 } msg_t;
 
 typedef struct {

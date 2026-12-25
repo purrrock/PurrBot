@@ -39,6 +39,9 @@ static void test_proto(void)
     assert(m.type == MSG_MOTORS && m.left == -1000 && m.right == 500);
     assert(feed_body("2,S", &m) && m.type == MSG_STOP);
 
+    assert(feed_body("4,B,4", &m) && m.type == MSG_SOUND && m.sound == 4);
+    assert(!feed_body("4,B,0", &m));
+    assert(!feed_body("4,B,5", &m));
     assert(!feed_body("3,M,1001,0", &m));
     assert(!feed_body("3,M,1", &m));
     assert(!feed_body("3,M,1,2,3", &m));

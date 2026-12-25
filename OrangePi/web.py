@@ -30,7 +30,13 @@ class Control:
             return  # запрос опоздал
         self.last_n[who] = n
         left, right = msg["l"], msg["r"]
-        if msg["stop"]:
+        cmd = msg.get("cmd")
+        if cmd == "squeak":
+            brain.sound(1)
+        if cmd == "find" and not msg["stop"]:
+            self.driver = None
+            brain.find(now)
+        elif msg["stop"]:
             brain.stop()
             self.driver = None
             self.latched.add(who)
@@ -50,7 +56,8 @@ def parse(raw: bytes) -> dict:
     d = json.loads(raw)
     clamp = lambda v: max(-1000, min(1000, int(v)))
     return {"id": str(d["id"])[:32], "n": int(d["n"]), "l": clamp(d["l"]),
-            "r": clamp(d["r"]), "stop": bool(d.get("stop"))}
+            "r": clamp(d["r"]), "stop": bool(d.get("stop")),
+            "cmd": str(d.get("cmd", ""))[:8]}
 
 
 class Server:
@@ -109,10 +116,10 @@ class Server:
             if now - at < STALE_S:
                 self.control.apply(brain, msg, now)
         t = brain.telemetry
-        data = {"linked": brain.linked}
+        data = {"linked": brain.linked, "find": brain.find_state}
         if t:
             data.update(bumpers=t.bumpers, fault=t.fault, vbat=t.vbat_mv,
-                        source=t.source, pir=t.pir)
+                        source=t.source, pir=t.pir, ir=t.ir)
         self._status = (now, data)
 
 

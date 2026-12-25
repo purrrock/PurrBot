@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+#include "buzzer.h"
 #include "inputs.h"
 #include "log.h"
 #include "main.h"
@@ -11,7 +12,6 @@
 #include "usart.h"
 #ifdef PURRBOT_BRAIN_GUARD
 #include "brain.h"
-#include "buzzer.h"
 #endif
 
 #define TELEMETRY_MS 50u
@@ -127,6 +127,10 @@ static void handle(const msg_t *m)
         if (safety_moving() || safety_reacting()) {
             safety_stop("brain");
         }
+        break;
+    case MSG_SOUND:
+        /* Номера в кадре идут в порядке sound_t; mute глушит только автописк. */
+        buzzer_play((sound_t)(m->sound - 1));
         break;
     case MSG_HEARTBEAT:
 #ifdef PURRBOT_BRAIN_GUARD

@@ -76,6 +76,10 @@ static bool parse(const char *body, msg_t *msg)
         m.type = MSG_HEARTBEAT;
         if (!field(&s, 0, 1, &m.state)) return false;
         break;
+    case 'B':
+        m.type = MSG_SOUND;
+        if (!field(&s, 1, 4, &m.sound)) return false;
+        break;
     default:
         return false;
     }

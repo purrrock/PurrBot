@@ -105,6 +105,8 @@ class Robot:
         if kind == "H" and values in ([0], [1]):
             if self.guard:
                 self.guard.heartbeat(seq, values[0], now)
+        elif kind == "B" and len(values) == 1 and 1 <= values[0] <= 4:
+            self.log(f"звук {values[0]}")
         elif kind == "S" and not values:
             self.stop("S от мозга")
         elif (kind == "M" and len(values) == 2

@@ -11,6 +11,8 @@
  #body{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
  .bump{fill:none;stroke:#777;stroke-width:8;stroke-linecap:round}
  .ok{stroke:#2c4}.hit{stroke:#e22}
+ .ir{fill:#555;stroke:#bbb;stroke-width:1.5}
+ .ir.near{fill:#e22;stroke:#fff}
  #pir{fill:none;stroke:#777;stroke-width:1.5;stroke-dasharray:4 3}
  #pir.idle{fill:#555;stroke:#bbb;stroke-dasharray:none}
  #pir.motion{fill:#fd0;stroke:#fff;stroke-dasharray:none}
@@ -19,6 +21,7 @@
  #knob{position:absolute;left:50%;top:50%;width:30%;height:30%;border-radius:50%;
        background:#f90c;transform:translate(-50%,-50%);pointer-events:none}
  input{width:80%}
+ .act{display:inline-block;width:48%;padding:16px;background:#357;font-size:20px}
  button{width:100%;padding:24px;margin-top:16px;border:0;border-radius:12px;
         background:#c22;color:#fff;font-size:28px;touch-action:manipulation}
 </style>
@@ -40,6 +43,10 @@
  <svg id="body" viewBox="0 0 200 200">
   <path id="bl" class="bump" d="M22.1 55A90 90 0 0 1 92 10.4"/>
   <path id="br" class="bump" d="M108 10.4A90 90 0 0 1 177.9 55"/>
+  <circle id="ir0" class="ir" cx="62" cy="31" r="7"/>
+  <circle id="ir1" class="ir" cx="100" cy="21" r="7"/>
+  <circle id="ir2" class="ir" cx="138" cy="31" r="7"/>
+  <text x="100" y="44" fill="#aaa" font-size="12" text-anchor="middle">ИК</text>
   <path id="pir" d="M80 188a20 20 0 0 1 40 0z"/>
   <text x="100" y="164" fill="#aaa" font-size="12" text-anchor="middle">PIR</text>
  </svg>
@@ -47,11 +54,13 @@
 </div>
 <label>Скорость <span id="val">400</span><br>
 <input id="speed" type="range" min="100" max="1000" step="50" value="400"></label>
+<button id="find" class="act">Найти кота</button>
+<button id="squeak" class="act">Пи-пи</button>
 <button id="stop">СТОП</button>
 <script>
 const $ = id => document.getElementById(id);
 const id = Math.random().toString(36).slice(2);
-let x = 0, y = 0, finger = null, stop = false, busy = false, n = 0;
+let x = 0, y = 0, finger = null, stop = false, busy = false, n = 0, cmd = '';
 
 function move(e) {
   const b = $('pad').getBoundingClientRect(), r = b.width / 2;
@@ -76,6 +85,8 @@ $('pad').onpointermove = e => { if (e.pointerId === finger) move(e); };
 $('pad').onpointerup = $('pad').onpointercancel = $('pad').onlostpointercapture =
   e => { if (e.pointerId === finger) release(); };
 $('stop').onpointerdown = () => { stop = true; release(); };
+$('find').onclick = () => { cmd = 'find'; send(); };
+$('squeak').onclick = () => { cmd = 'squeak'; send(); };
 $('speed').oninput = () => $('val').textContent = $('speed').value;
 document.onvisibilitychange = () => { if (document.hidden) release(); };
 window.onblur = window.onpagehide = release;
@@ -89,6 +100,8 @@ function sensors(s) {
     $(name).setAttribute('class',
       'bump ' + (!live ? '' : now < hitUntil[i] ? 'hit' : 'ok'));
   });
+  [0, 1, 2].forEach(i => $('ir' + i).setAttribute('class',
+    'ir' + (live && s.ir & (1 << i) ? ' near' : '')));
   $('pir').setAttribute('class',
     !live || s.pir == null ? '' : s.pir ? 'motion' : 'idle');
 }
@@ -101,6 +114,7 @@ function show(s) {
   if (s.alive && s.linked) {
     text += '<br>Батарея: ' +
       (s.vbat ? (s.vbat / 1000).toFixed(1) + ' В' : 'не измеряется');
+    if (s.find) text += '<br>' + s.find;
     if (s.fault) text += '<br>⚠ авария драйвера';
   }
   $('status').innerHTML = text;
@@ -110,13 +124,14 @@ async function send() {
   if (busy) return;
   busy = true;
   const k = +$('speed').value, norm = Math.max(1, Math.abs(y) + Math.abs(x));
-  const sentStop = stop;
+  const sentStop = stop, sentCmd = sentStop ? '' : cmd;
+  cmd = '';  // команда уходит один раз: при обрыве не повторяем
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 500);
   try {
     const res = await fetch('/drive', {
       method: 'POST', signal: abort.signal,
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({id, n: n++, stop: sentStop,
+      body: JSON.stringify({id, n: n++, stop: sentStop, cmd: sentCmd,
         l: Math.round((y + x) / norm * k), r: Math.round((y - x) / norm * k)})
     });
     show(await res.json());

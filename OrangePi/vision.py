@@ -15,7 +15,7 @@ MODEL = Path(__file__).with_name("yolox_tiny.onnx")
 SIZE = 416
 CAT = 15                  # класс "cat" в COCO
 MIN_SCORE = 0.4
-HFOV = math.radians(90)   # горизонтальный угол обзора вашей камеры
+HFOV = math.radians(160)  # по горизонтали; если 160 - по диагонали, здесь меньше
 CAT_HEIGHT = 0.3          # м, для грубой оценки расстояния
 
 
@@ -53,8 +53,11 @@ class Detector:
 def locate(box, width):
     """Рамка -> (угол, + влево; расстояние, м)."""
     x, _, w, h, _ = box
-    focal = width / 2 / math.tan(HFOV / 2)
-    return -math.atan((x + w / 2 - width / 2) / focal), CAT_HEIGHT * focal / h
+    # Широкоугольный объектив: угол примерно пропорционален смещению от центра
+    # (обычная формула через tan при 160° сильно врёт).
+    per_px = HFOV / width
+    height = min(h * per_px, math.radians(150))
+    return -(x + w / 2 - width / 2) * per_px, CAT_HEIGHT / (2 * math.tan(height / 2))
 
 
 def draw(frame, box):
