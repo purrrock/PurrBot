@@ -29,7 +29,7 @@ def wrap(a):
 def blocked(x, y, r):
     if not (r <= x <= W - r and r <= y <= H - r):
         return True
-    return any(math.hypot(x - max(a, min(x, c)), y - max(b, min(y, d))) < r
+    return any(math.hypot(x - max(a, min(x, c)), y - max(b, min(y, d))) <= r
                for a, b, c, d in FURNITURE)
 
 
@@ -42,7 +42,7 @@ def visible(x1, y1, x2, y2):
 class Cat:
     def __init__(self, rng):
         self.rng = rng
-        self.x, self.y, self.heading = 3.5, 0.5, math.pi
+        self.x, self.y, self.heading = 3.7, 2.0, math.pi  # за мебелью от робота
         self.mood, self.until, self.interest = "sleep", 20.0, 0.0
         self.held = False
 
