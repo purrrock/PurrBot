@@ -6,6 +6,7 @@
 import json
 import queue
 import socket
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -60,6 +61,14 @@ def parse(raw: bytes) -> dict:
             "cmd": str(d.get("cmd", ""))[:8]}
 
 
+class HTTPServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # Браузер закрыл соединение, не дождавшись ответа (страница ждёт
+        # 0,5 с, обновлена или свёрнута): это не авария.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
 class Server:
     def __init__(self, host, port):
         self.inbox = queue.Queue()
@@ -107,7 +116,7 @@ class Server:
             def log_message(self, *args):
                 pass
 
-        self.http = ThreadingHTTPServer((host, port), Handler)
+        self.http = HTTPServer((host, port), Handler)
         self.control = Control()
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
 
