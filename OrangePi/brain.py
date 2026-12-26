@@ -19,12 +19,15 @@ STATES = {"sleep": "жду, пока кот шевельнётся", "look": "и
           "turn": "поворот", "drive": "ищу: переезжаю", "check": "кажется, вижу",
           "aim": "поворачиваюсь к коту", "found": "нашёл", "search": "высматриваю",
           "tease": "дразню", "twitch": "дёргаюсь", "dash": "удираю",
-          "escape": "обхожу препятствие", "caught": "поймали!"}
+          "escape": "обхожу препятствие", "caught": "поймали!",
+          "hide": "прячусь", "lurk": "сижу в засаде", "gaze": "смотрю на кота",
+          "back": "отъезжаю", "wait": "жду"}
 import proto
 import web
 
 HEARTBEAT_S = 0.2
 MOTORS_S = 0.05   # повтор M
+TAIL_S = 0.1      # повтор W
 LINK_LOST_S = 0.5
 MAX_DURATION_S = 10.0
 # Один и тот же кадр дольше этого не кормим в поиск: иначе шум копится до
@@ -39,6 +42,7 @@ v ЧИСЛО              - скорость для w s a d
 find                 - найти кота (нужен --camera)
 play                 - игра с котом (нужен --camera)
 p [1-4]              - писк
+t [0-2] [сек]        - хвост: стоп, виляние, рывки
 hang СЕК             - "зависнуть": пульс пропадает
 off                  - H,0 (выключаюсь) и выход
 q                    - выход без H,0"""
@@ -53,7 +57,8 @@ class Brain:
         self.seq = 0
         self.speed = 400
         self.move = None  # (left, right, до какого времени)
-        self.next_beat = self.next_motors = 0.0
+        self.tail = None  # (режим, до какого времени)
+        self.next_beat = self.next_motors = self.next_tail = 0.0
         self.telemetry = None
         self.last_rx = None
         self.linked = False
@@ -89,9 +94,20 @@ class Brain:
         if 1 <= number <= 4:
             self.send("B", number)
 
+    def wag(self, mode, duration, now):
+        if not self.tail:
+            self.next_tail = now  # первый кадр сразу
+        duration = max(0.0, min(MAX_DURATION_S, duration))
+        self.tail = (max(0, min(2, mode)), now + duration)
+
+    def _still(self, now):
+        if self.tail:
+            self.tail = (proto.TAIL_STILL, now)
+
     def cancel_find(self):
         if self.finder:
             self.finder, self.find_state = None, "режим выключен"
+            self._still(0.0)
 
     def _find(self, now):
         t = self.telemetry
@@ -104,6 +120,10 @@ class Brain:
                                           bumper=t.bumpers or (3 if t.source == "B" else 0),
                                           pir=t.pir or 0, ir=t.ir))
         self.move = (act.left, act.right, now + 0.2)
+        if act.tail:
+            self.wag(act.tail, 0.2, now)
+        else:
+            self._still(now)
         if act.squeak:
             self.sound(1)
         if isinstance(self.finder, Play):
@@ -117,6 +137,7 @@ class Brain:
                 self.sound(4)
             self.finder = None
             self.move = (0, 0, now)
+            self._still(now)
 
     def send(self, *fields):
         self.send_bytes(proto.frame(",".join(map(str, (self.seq, *fields)))))
@@ -131,8 +152,9 @@ class Brain:
 
     def stop(self):
         self.cancel_find()
-        self.move = None
+        self.move = self.tail = None
         self.send("S")
+        self.send("W", proto.TAIL_STILL)
 
     def receive(self, body, now):
         t = proto.parse_telemetry(body)
@@ -154,7 +176,7 @@ class Brain:
         if self.linked and now - self.last_rx > LINK_LOST_S:
             self.linked = False
             self.cancel_find()
-            self.move = None  # после восстановления сами не поедем
+            self.move = self.tail = None  # после восстановления сами не поедем
             self.telemetry = None
             self.log("нет телеметрии от STM32")
         if now >= self.next_beat:
@@ -170,6 +192,12 @@ class Brain:
                 left = right = 0
             self.next_motors = now + MOTORS_S
             self.send("M", left, right)
+        if self.tail and now >= self.next_tail:
+            mode, until = self.tail
+            if now >= until or not mode:
+                self.tail, mode = None, proto.TAIL_STILL
+            self.next_tail = now + TAIL_S
+            self.send("W", mode)
 
     def command(self, line, now):
         """Возвращает "quit", "off", ("hang", сек) или None."""
@@ -183,6 +211,9 @@ class Brain:
                 self.drive(int(args[0]), int(args[1]), duration, now)
             elif name == "p":
                 self.sound(int(args[0]) if args else 1)
+            elif name == "t":
+                mode = int(args[0]) if args else proto.TAIL_WAG
+                self.wag(mode, float(args[1]) if len(args) > 1 else 3.0, now)
             elif name == "play":
                 self.play(now)
             elif name == "find":
@@ -248,7 +279,7 @@ def main():
                     print("зависли...")
                     time.sleep(result[1])
                     brain.cancel_find()
-                    brain.move = None
+                    brain.move = brain.tail = None
                     port.reset_input_buffer()
                     brain.last_rx = time.monotonic()
                     print("отвисли")
@@ -263,6 +294,7 @@ def main():
     finally:
         try:
             brain.send("M", 0, 0)
+            brain.send("W", proto.TAIL_STILL)
             if off:
                 brain.send("H", 0)  # здесь позже будет shutdown Orange Pi
             port.flush()

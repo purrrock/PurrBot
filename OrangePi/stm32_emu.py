@@ -77,6 +77,8 @@ class Robot:
         self.wheels = (0, 0)
         self.last_command = 0
         self.bump = None  # (начало, бампер)
+        self.tail = proto.TAIL_STILL
+        self.tail_command = 0
         self.fault = self.off_req = self.pir = self.ir = 0
         self.seq = 0
         self.shown = "boot"
@@ -88,6 +90,11 @@ class Robot:
             self.log(f"моторы L={wheels[0]} R={wheels[1]} ({source})")
         self.source, self.wheels, self.last_command = source, wheels, now
         self.fault = 0
+
+    def _wag(self, mode):
+        if mode != self.tail:
+            self.log(f"хвост {mode}")
+        self.tail = mode
 
     def stop(self, reason):
         if self.source or self.bump:
@@ -107,6 +114,10 @@ class Robot:
                 self.guard.heartbeat(seq, values[0], now)
         elif kind == "B" and len(values) == 1 and 1 <= values[0] <= 4:
             self.log(f"звук {values[0]}")
+        elif kind == "W" and len(values) == 1 and 0 <= values[0] <= 2:
+            if not self.guard or self.guard.state == "ok":
+                self.tail_command = now
+                self._wag(values[0])
         elif kind == "S" and not values:
             self.stop("S от мозга")
         elif (kind == "M" and len(values) == 2
@@ -142,7 +153,7 @@ class Robot:
             self.off_req = 1
         elif name == "i":
             state = self.guard.state if self.guard else "выкл."
-            self.log(f"мозг: {state}, моторы {self.wheels}")
+            self.log(f"мозг: {state}, моторы {self.wheels}, хвост {self.tail}")
         else:
             self.log(HELP)
 
@@ -162,6 +173,8 @@ class Robot:
             self.stop("нет M 500 мс")
         if self.source == "R" and now - self.last_command >= 5000:
             self.stop("предел пульта")
+        if self.tail and now - self.tail_command >= 500:
+            self._wag(proto.TAIL_STILL)
         if self.guard:
             self.guard.update(now)
             if self.guard.state != self.shown:
@@ -169,6 +182,8 @@ class Robot:
                 self.log(f"мозг: {self.shown}")
                 if self.shown != "ok" and self.source == "O":
                     self.stop("мозг молчит")
+                if self.shown != "ok":
+                    self._wag(proto.TAIL_STILL)
 
     @property
     def powered(self):

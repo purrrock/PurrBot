@@ -3,13 +3,14 @@
 python sim.py                  окно; мышью можно двигать кота
 python sim.py --web 8001       страница в браузере (tkinter не нужен)
 python sim.py --headless 1800  прогон без окна, статистика
+--scenario mouse|ambush|curious|mix  какой сценарий играть
 """
 import argparse
 import collections
 import math
 import random
 
-from cat_ai import CatAI, Obs
+from cat_ai import SCENARIOS, CatAI, Obs
 from find_cat import FindCat
 from play import Play
 from stm32_emu import Robot
@@ -46,14 +47,16 @@ class Cat:
         self.mood, self.until, self.interest = "sleep", 20.0, 0.0
         self.held = False
 
-    def update(self, t, robot, robot_moving):
+    def update(self, t, robot, robot_moving, wagging=False):
         if self.held:
             self.mood = "idle"
             return
         dist = math.hypot(robot[0] - self.x, robot[1] - self.y)
         sees = dist < 2.0 and visible(self.x, self.y, robot[0], robot[1])
         if self.mood != "sleep":
-            self.interest += DT * (0.6 if sees and robot_moving else -0.02)
+            # Выдуманные числа: движение манит сильнее, чем один хвост.
+            gain = 0.6 if robot_moving else 0.3 if wagging else -0.02
+            self.interest += DT * (gain if sees else -0.02)
             self.interest = max(0.0, min(1.0, self.interest))
         if t >= self.until:
             if self.interest > 0.5 and sees:
@@ -76,16 +79,19 @@ class Cat:
 
 
 class World:
-    def __init__(self, seed=None, find=False, play=False):
+    def __init__(self, seed=None, find=False, play=False, scenario="mouse"):
         rng = random.Random(seed)
         self.t = 0.0
         self.x, self.y, self.a = 2.0, 2.0, 0.0
         self.cat = Cat(rng)
-        self.ai = (Play if play else FindCat if find else CatAI)(rng=random.Random(rng.random()))
+        ai_rng = random.Random(rng.random())
+        self.ai = (Play(rng=ai_rng) if play else FindCat(rng=ai_rng) if find
+                   else CatAI(rng=ai_rng, scenario=scenario))
         self.stm = Robot(guard=False, log=lambda s: None)
         self.seq = 0
         self.quiet = False
         self.action = None
+        self.shown = "sleep"
         self.stats = collections.Counter()
 
     def find(self):
@@ -121,6 +127,8 @@ class World:
         self.action = act = self.ai.update(self.t, self.observe())
         self.stm.frame_in(f"{self.seq},M,{act.left},{act.right}", ms)
         self.seq = (self.seq + 1) % 256
+        self.stm.frame_in(f"{self.seq},W,{act.tail}", ms)
+        self.seq = (self.seq + 1) % 256
         self.stm.ir = self.ir()
         self.stm.update(ms)
         left, right = (v / 1000 * VMAX for v in self.stm.wheels)
@@ -136,12 +144,27 @@ class World:
             self.stm.command(side, ms)
             self.stats["удары"] += 1
         before = self.cat.mood
-        self.cat.update(self.t, (self.x, self.y), bool(left or right))
+        self.cat.update(self.t, (self.x, self.y), bool(left or right),
+                        bool(self.stm.tail))
         if self.cat.mood == "pounce" and before != "pounce":
             self.stats["прыжки кота"] += 1
         self.stats["с: " + act.state] += DT
+        if act.state != self.shown:
+            if self.shown == "lurk" and act.state == "dash":
+                self.stats["из засады"] += 1
+            self.shown = act.state
         if act.squeak:
             self.stats["писки"] += 1
+
+
+def tail_angle(mode, t):
+    """Отклонение хвоста для рисунка, рад (формы как в App/Src/tail.c)."""
+    if mode == 1:
+        return 0.6 * math.sin(t * 2 * math.pi / 0.6)
+    if mode == 2:
+        p = t % 1.2
+        return 0.6 if p < 0.15 else -0.6 if p < 0.3 else 0.0
+    return 0.0
 
 
 def gui(world):
@@ -190,7 +213,7 @@ def gui(world):
         r = 0.7 * S
         c.create_arc(cx - r, cy - r, cx + r, cy + r, outline="#aaa",
                      start=math.degrees(world.a - FOV / 2), extent=math.degrees(FOV))
-        wag = math.sin(world.t * 15) * 0.6 if act.tail else 0
+        wag = tail_angle(world.stm.tail, world.t)
         tail = world.a + math.pi + wag
         c.create_line(cx, cy, *px(world.x + 0.22 * math.cos(tail),
                                   world.y + 0.22 * math.sin(tail)), width=3)
@@ -216,13 +239,15 @@ def main():
     ap.add_argument("--seed", type=int)
     ap.add_argument("--find", action="store_true", help='режим "Найди кота"')
     ap.add_argument("--play", action="store_true", help='режим "Игра"')
+    ap.add_argument("--scenario", choices=(*SCENARIOS, "mix"), default="mouse")
     ap.add_argument("--web", type=int, metavar="ПОРТ", help="симулятор в браузере")
     args = ap.parse_args()
-    mode = "play" if args.play else "find" if args.find else "cat"
+    mode = ("play" if args.play else "find" if args.find
+            else {"mouse": "cat"}.get(args.scenario, args.scenario))
     if args.web:
         import simweb
         return simweb.serve(args.web, mode, args.seed)
-    world = World(args.seed, args.find, args.play)
+    world = World(args.seed, args.find, args.play, args.scenario)
     if not args.headless:
         return gui(world)
     while world.t < args.headless:

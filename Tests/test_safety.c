@@ -1,6 +1,6 @@
 /*
  * Тесты App/Src/safety.c на компьютере:
- * gcc -Wall -Wextra -ITests -IApp/Inc Tests/test_safety.c App/Src/safety.c -o test_safety
+ * gcc -Wall -Wextra -ITests -IApp/Inc Tests/test_safety.c App/Src/safety.c App/Src/tail.c -o test_safety
  */
 #include <assert.h>
 #include <stdio.h>
@@ -11,7 +11,10 @@
 #include "main.h"
 #include "motors.h"
 #include "safety.h"
+#include "tail.h"
+#include "tim.h"
 
+TIM_HandleTypeDef htim1;
 static uint32_t tick;
 static bool in[IN_COUNT];
 static int left, right, limit = 70;
@@ -33,6 +36,61 @@ static void run(uint32_t ms)
         tick++;
         safety_update(0);
     }
+}
+
+/*
+ * Хвост виляет, пока приходят команды, что бы ни делали моторы.
+ * Возвращает размах импульса за ms миллисекунд.
+ */
+static uint32_t wag(uint32_t ms)
+{
+    uint32_t lo = 100000u, hi = 0;
+
+    tail_set(TAIL_WAG);
+
+    while (ms--) {
+        if (tick % 100u == 0) tail_set(TAIL_WAG);
+        run(1);
+        tail_update();
+        if (htim1.compare < lo) lo = htim1.compare;
+        if (htim1.compare > hi) hi = htim1.compare;
+    }
+    assert(lo >= 1000u && hi <= 2000u);
+    return hi - lo;
+}
+
+static void test_tail(void)
+{
+    tail_init();
+    assert(htim1.compare == 0);
+    assert(wag(700) == 800);
+
+    /* Пульт едет и останавливается. */
+    safety_remote_released();
+    assert(safety_drive(SRC_REMOTE, 100, 100));
+    assert(wag(700) == 800);
+    safety_stop("test");
+    assert(wag(700) == 800);
+
+    /* Вся реакция на удар. */
+    in[IN_BUMP_LEFT] = true;
+    safety_update(IN_BIT(IN_BUMP_LEFT));
+    in[IN_BUMP_LEFT] = false;
+    assert(safety_reacting() && wag(700) == 800);
+    assert(wag(700) == 800);
+    assert(!safety_reacting());
+
+    /* Без команд: середина, потом импульсов нет. */
+    for (int i = 0; i < 600; i++) { run(1); tail_update(); }
+    assert(htim1.compare == 1500);
+    for (int i = 0; i < 300; i++) { run(1); tail_update(); }
+    assert(htim1.compare == 0);
+
+    tail_set(TAIL_FLICK);
+    tail_update();
+    assert(htim1.compare == 1900);
+    tail_off();
+    assert(htim1.compare == 0);
 }
 
 int main(void)
@@ -119,6 +177,7 @@ int main(void)
     safety_stop("test");
     in[IN_IR_LEFT] = false;
 
+    test_tail();
     puts("safety: OK");
     return 0;
 }

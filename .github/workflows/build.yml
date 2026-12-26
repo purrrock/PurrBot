@@ -13,7 +13,7 @@ jobs:
           sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi ninja-build
       - name: Host tests
         run: |
-          gcc -Wall -Wextra -Werror -ITests -IApp/Inc Tests/test_safety.c App/Src/safety.c -o test_safety
+          gcc -Wall -Wextra -Werror -ITests -IApp/Inc Tests/test_safety.c App/Src/safety.c App/Src/tail.c -o test_safety
           ./test_safety
           gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_link.c App/Src/proto.c App/Src/brain.c -o test_link
           ./test_link

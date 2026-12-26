@@ -14,7 +14,7 @@ REST_S = 300.0  # пауза после неудачного поиска
 class Play:
     def __init__(self, rng=None):
         self.rng = rng or random.Random()
-        self.ai = CatAI(rng=self.rng)
+        self.ai = CatAI(rng=self.rng, scenario="mix")
         self.finder = FindCat(rng=self.rng)
         self.seen = self.rest_until = 0.0
 

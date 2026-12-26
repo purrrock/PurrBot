@@ -10,7 +10,7 @@
 </style>
 <canvas id="c" width="800" height="600"></canvas>
 <div id="info">подключение…</div>
-<select id="mode"><option value="cat">Мышь</option><option value="find">Найди кота</option><option value="play">Игра</option></select>
+<select id="mode"><option value="cat">Мышь</option><option value="ambush">Засада</option><option value="curious">Любопытство</option><option value="mix">Все сценарии</option><option value="find">Найди кота</option><option value="play">Игра</option></select>
 <select id="speed"><option value="1">×1</option><option value="4">×4</option><option value="16">×16</option></select>
 <button id="find">Найти кота</button>
 <button id="quiet">Тихие часы</button>
@@ -58,7 +58,7 @@ function draw() {
   g.arc(x * k, Y(y), 0.7 * k, -a - s.fov / 2, -a + s.fov / 2); g.fill();
   [0.6, 0, -0.6].forEach((side, i) =>
     line(x, y, a + side, 0.25, 3, s.ir & (1 << i) ? '#e22' : '#bbb'));
-  line(x, y, a + Math.PI + (s.tail ? Math.sin(s.t * 15) * 0.6 : 0), 0.22, 5, '#333');
+  line(x, y, a + Math.PI + s.tail, 0.22, 5, '#333');
   disc(x, y, s.r, '#6a8');
   line(x, y, a, s.r, 3, '#222');
   disc(s.cat[0], s.cat[1], 0.15, '#e9a23b');

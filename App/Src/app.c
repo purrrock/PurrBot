@@ -13,6 +13,7 @@
 #include "main.h"
 #include "motors.h"
 #include "safety.h"
+#include "tail.h"
 #include "tim.h"
 
 #define HEARTBEAT_MS       500u
@@ -175,6 +176,7 @@ void app_init(void)
 
     motors_init();
     buzzer_init();
+    tail_init();
     inputs_init();
     link_init();
     rnd = HAL_GetUIDw0() | 1u; /* у каждой платы свой ряд, не ноль */
@@ -198,6 +200,7 @@ void app_loop(void)
     safety_update(pressed);
     update_remote();
     link_update();
+    tail_update();
     update_pir(pressed);
 
     if (!muted && !buzzer_busy() && now - last_squeak >= squeak_delay) {

@@ -3,6 +3,8 @@ import re
 from dataclasses import dataclass
 
 MAX_FRAME = 64  # вместе с '$' и '\n'
+# Режимы хвоста, кадр W (App/Inc/tail.h)
+TAIL_STILL, TAIL_WAG, TAIL_FLICK = 0, 1, 2
 
 
 def crc8(data: bytes) -> int:

@@ -80,6 +80,10 @@ static bool parse(const char *body, msg_t *msg)
         m.type = MSG_SOUND;
         if (!field(&s, 1, 4, &m.sound)) return false;
         break;
+    case 'W':
+        m.type = MSG_TAIL;
+        if (!field(&s, 0, 2, &m.tail)) return false;
+        break;
     default:
         return false;
     }

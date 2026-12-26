@@ -60,6 +60,41 @@ class LinkTest(unittest.TestCase):
         self.run_ms(500_000, brain_alive=False)
         self.assertEqual(self.robot.guard.state, "failed")
 
+    def test_tail_frame(self):
+        self.assertEqual(list(proto.Parser().feed(proto.frame("5,W,1"))), ["5,W,1"])
+        self.run_ms(300)
+        self.brain.command("t 1 1", self.ms / 1000)
+        self.run_ms(800)
+        self.assertEqual(self.robot.tail, proto.TAIL_WAG)
+        self.run_ms(500)
+        self.assertEqual(self.robot.tail, proto.TAIL_STILL)
+
+    def test_remote_and_bumper_keep_tail(self):
+        self.run_ms(300)
+        self.brain.command("t 1 10", self.ms / 1000)
+        self.run_ms(300)
+        self.robot.command("r", self.ms)
+        for _ in range(8):
+            self.run_ms(100)
+            self.assertEqual(self.robot.tail, proto.TAIL_WAG)
+        self.assertEqual(self.robot.source, "R")
+        self.robot.command("bl", self.ms)
+        for _ in range(15):  # вся реакция на удар
+            self.run_ms(100)
+            self.assertEqual(self.robot.tail, proto.TAIL_WAG)
+
+    def test_tail_stops_without_brain_and_on_stop(self):
+        self.run_ms(300)
+        self.brain.command("t 2 10", self.ms / 1000)
+        self.run_ms(300)
+        self.run_ms(600, brain_alive=False)
+        self.assertEqual(self.robot.tail, proto.TAIL_STILL)
+        self.run_ms(300)
+        self.assertEqual(self.robot.tail, proto.TAIL_FLICK)
+        self.brain.command("x", self.ms / 1000)
+        self.run_ms(100)
+        self.assertEqual(self.robot.tail, proto.TAIL_STILL)
+
     def test_shutdown(self):
         self.run_ms(300)
         self.brain.send("H", 0)

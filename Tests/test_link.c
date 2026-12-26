@@ -42,6 +42,10 @@ static void test_proto(void)
     assert(feed_body("4,B,4", &m) && m.type == MSG_SOUND && m.sound == 4);
     assert(!feed_body("4,B,0", &m));
     assert(!feed_body("4,B,5", &m));
+    assert(feed_body("5,W,2", &m) && m.type == MSG_TAIL && m.tail == 2);
+    assert(!feed_body("5,W,3", &m));
+    assert(!feed_body("5,W,-1", &m));
+    assert(!feed_body("5,W", &m));
     assert(!feed_body("3,M,1001,0", &m));
     assert(!feed_body("3,M,1", &m));
     assert(!feed_body("3,M,1,2,3", &m));

@@ -3,6 +3,9 @@
 Без ввода-вывода и часов: время (секунды) передаётся снаружи, поэтому один
 и тот же код работает в симуляторе (sim.py) и позже на Orange Pi.
 Робот - мышь: он никогда не едет в сторону кота.
+
+Сценарии: "mouse" (удирает и дразнит), "ambush" (прячется и виляет хвостом),
+"curious" (смотрит на кота, пищит и отъезжает), "mix" - выбирает сам.
 """
 import math
 import random
@@ -23,8 +26,12 @@ class Action:
     left: int = 0             # -1000..1000, как в кадре M
     right: int = 0
     squeak: bool = False
-    tail: bool = False        # в протоколе пока нет
+    tail: int = 0             # как в кадре W: 0 стоп, 1 виляние, 2 рывки
     state: str = "sleep"
+
+
+SCENARIOS = ("mouse", "ambush", "curious")
+WEIGHTS = (3, 1, 1)  # как часто их выбирает "mix"
 
 
 @dataclass
@@ -36,10 +43,16 @@ class Config:
     max_play: float = 600.0   # длительность одной игры
     rest: float = 300.0       # отдых после игры
     catch_every: int = 4      # примерно каждый N-й подход даём поймать
+    lurk: float = 12.0        # сколько сидим в засаде; меньше bored
 
 
 class CatAI:
-    def __init__(self, config=None, rng=None):
+    def __init__(self, config=None, rng=None, scenario="mouse"):
+        if scenario != "mix" and scenario not in SCENARIOS:
+            raise ValueError(scenario)
+        self.wanted = scenario
+        self.scenario = "mouse" if scenario == "mix" else scenario
+        self.steps = []           # манёвр засады: (левое, правое, секунды)
         self.cfg = config or Config()
         self.rng = rng or random.Random()
         self.state, self.since, self.until = "sleep", 0.0, 0.0
@@ -53,7 +66,34 @@ class CatAI:
         self.squeak = False
 
     def enter(self, state, now, duration=0.0):
+        rounds = ("look", "search")
+        if state in rounds and self.state not in rounds:
+            self._pick()  # новый круг игры - новый сценарий в "mix"
         self.state, self.since, self.until = state, now, now + duration
+
+    def _pick(self):
+        if self.wanted == "mix":
+            self.scenario = self.rng.choices(SCENARIOS, WEIGHTS)[0]
+
+    def _hide(self, now, bearing):
+        """Отвернуться, отбежать, свернуть "за угол" и встать хвостом к коту.
+
+        Карты нет, поэтому это счисление по времени: скрылся ли робот на самом
+        деле, неизвестно.
+        """
+        away = math.atan2(math.sin(bearing + math.pi), math.cos(bearing + math.pi))
+        side = self.rng.choice((-1, 1))
+        quarter = math.pi / 2 / 4.0  # 90 градусов при 600 на колёсах
+
+        def spin(t, seconds):
+            return -600 * t, 600 * t, seconds
+
+        self.steps = [spin(1 if away > 0 else -1, abs(away) / 4.0),
+                      (600, 600, self.rng.uniform(1.0, 1.8)),
+                      spin(side, quarter),
+                      (500, 500, 0.8),
+                      spin(-side, quarter)]
+        self.enter("hide", now, self.steps[0][2])
 
     def _watch_cat(self, now, cat, still):
         """Движение кота судим только стоя: на ходу смещается всё."""
@@ -106,10 +146,12 @@ class CatAI:
             if now >= self.awake_at and (active or pir):
                 self.play_from = self.active_at = now
                 self.squeak = True
-                if visible:
+                if not visible:
+                    self.enter("search", now)
+                elif self.wanted == "mouse":
                     self.enter("tease", now, 2.0)
                 else:
-                    self.enter("search", now)
+                    self.enter("look", now)  # навестись и начать сценарий
         elif now - self.play_from > cfg.max_play or now - self.active_at > cfg.bored:
             # Долгая игра - долгий отдых; кот отвлёкся - короткая пауза.
             tired = now - self.play_from > cfg.max_play
@@ -124,6 +166,27 @@ class CatAI:
         elif self.state == "caught":
             if now >= self.until:
                 self._flee(now, self.seen[1] if self.seen else 0.0)
+        elif self.state == "hide":
+            # Препятствие обрывает прямой участок: дальше поворот.
+            blocked = obs.ir and sum(self.steps[0][:2]) > 0
+            if now >= self.until or blocked:
+                self.steps.pop(0)
+                if self.steps:
+                    self.enter("hide", now, self.steps[0][2])
+                else:
+                    self.enter("lurk", now, cfg.lurk)
+        elif self.state == "lurk":
+            # Кот сзади виден только датчику PIR. Подкрался - мышь убегает
+            # вперёд, то есть от него.
+            if visible and obs.cat[1] < cfg.flee_dist:
+                self._flee(now, obs.cat[0])
+            elif pir:
+                self.active_at = now
+                self.squeak = self.rng.random() < 0.3  # засада не должна пищать всегда
+                self.turn = self.rng.choice((-1, 1))
+                self.enter("dash", now, self.rng.uniform(0.6, 1.2))
+            elif now >= self.until:
+                self.enter("search", now)  # не пришёл: оглянуться
         elif not visible:
             if self.state != "search" and now - self.seen_time() > 1.0:
                 self.enter("search", now)
@@ -134,11 +197,26 @@ class CatAI:
             if self.rng.random() < 1 / cfg.catch_every:
                 self.squeak = True
                 self.enter("caught", now, 3.0)
+            elif self.scenario == "ambush" and self.state in ("look", "search"):
+                self._hide(now, obs.cat[0])  # засада - тоже бегство
             else:
                 self._flee(now, obs.cat[0])
         elif self.state in ("search", "look"):
-            if abs(obs.cat[0]) < 0.25:
-                self.enter("tease", now, self.rng.uniform(1.0, 4.0))
+            if self.scenario == "ambush":
+                self._hide(now, obs.cat[0])
+            elif abs(obs.cat[0]) < 0.25:
+                if self.scenario == "curious":
+                    self.squeak = True
+                    self.enter("gaze", now, 2.0)
+                else:
+                    self.enter("tease", now, self.rng.uniform(1.0, 4.0))
+        elif self.state == "gaze" and now >= self.until:
+            self.enter("back", now, 0.7)
+        elif self.state == "back" and now >= self.until:
+            # Пауза, иначе любопытный пятится без остановки.
+            self.enter("wait", now, self.rng.uniform(3.0, 6.0))
+        elif self.state == "wait" and now >= self.until:
+            self.enter("look", now)
         elif self.state == "tease" and now >= self.until:
             self.squeak = self.rng.random() < 0.3
             self.turn = self.rng.choice((-1, 1))
@@ -150,7 +228,7 @@ class CatAI:
         if action.left or action.right:
             self.still_from = now
         action.squeak, action.state = self.squeak, self.state
-        action.tail = self.state in ("tease", "caught")
+        action.tail = {"tease": 1, "caught": 1, "lurk": 2}.get(self.state, 0)
         return action
 
     def seen_time(self):
@@ -163,6 +241,10 @@ class CatAI:
             peek = (not obs.quiet and now >= self.awake_at
                     and (now - self.since) % 60.0 > 59.0)
             return (-300, 300) if peek else (0, 0)
+        if self.state == "hide":
+            return self.steps[0][:2]
+        if self.state == "back":
+            return -400, -400  # сзади ни бампера, ни ИК: только коротко
         if self.state == "turn":
             return -600 * t, 600 * t
         if self.state == "dash":

@@ -9,6 +9,8 @@ import sim
 from web import HTTPServer
 
 PAGE = Path(__file__).with_name("sim.html")
+SCENARIO = {"ambush": "ambush", "curious": "curious", "mix": "mix"}
+MODES = ("cat", *SCENARIO, "find", "play")
 
 
 class Session:
@@ -19,7 +21,8 @@ class Session:
 
     def restart(self, mode):
         self.mode = mode
-        self.world = sim.World(self.seed, find=mode == "find", play=mode == "play")
+        self.world = sim.World(self.seed, find=mode == "find", play=mode == "play",
+                               scenario=SCENARIO.get(mode, "mouse"))
         self.squeak_until = 0.0
 
     def step(self):
@@ -31,7 +34,7 @@ class Session:
 
     def command(self, d):
         with self.lock:
-            if d.get("mode") in ("cat", "find", "play"):
+            if d.get("mode") in MODES:
                 self.restart(d["mode"])
             if d.get("find"):
                 self.mode = "find"
@@ -59,7 +62,7 @@ class Session:
                 "robot": [w.x, w.y, w.a], "wheels": w.stm.wheels, "ir": w.ir(),
                 "cat": [c.x, c.y], "mood": c.mood, "interest": c.interest,
                 "action": act.state if act else "sleep",
-                "tail": bool(act and act.tail), "quiet": w.quiet,
+                "tail": sim.tail_angle(w.stm.tail, w.t), "quiet": w.quiet,
                 "squeak": w.t < self.squeak_until,
             }
 

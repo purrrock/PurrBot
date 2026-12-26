@@ -55,6 +55,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     App/Src/motors.c
     App/Src/proto.c
     App/Src/safety.c
+    App/Src/tail.c
 )
 
 # Запуск от HSI, если не стартует кварц: см. App/Src/clock_fallback.c

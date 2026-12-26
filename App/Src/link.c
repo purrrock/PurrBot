@@ -9,6 +9,7 @@
 #include "main.h"
 #include "proto.h"
 #include "safety.h"
+#include "tail.h"
 #include "usart.h"
 #ifdef PURRBOT_BRAIN_GUARD
 #include "brain.h"
@@ -98,6 +99,9 @@ static void guard_update(uint32_t now)
         if (s != BRAIN_OK && safety_moving() && safety_source() == SRC_BRAIN) {
             safety_stop("brain silent");
         }
+        if (s != BRAIN_OK) {
+            tail_off();
+        }
         last_alarm = now - ALARM_MS; /* первый сигнал сразу */
     }
     if (s == BRAIN_FAILED && now - last_alarm >= ALARM_MS) {
@@ -131,6 +135,14 @@ static void handle(const msg_t *m)
     case MSG_SOUND:
         /* Номера в кадре идут в порядке sound_t; mute глушит только автописк. */
         buzzer_play((sound_t)(m->sound - 1));
+        break;
+    case MSG_TAIL:
+#ifdef PURRBOT_BRAIN_GUARD
+        if (brain_state() != BRAIN_OK) {
+            break;
+        }
+#endif
+        tail_set(m->tail);
         break;
     case MSG_HEARTBEAT:
 #ifdef PURRBOT_BRAIN_GUARD

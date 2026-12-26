@@ -1,7 +1,7 @@
 import random
 import unittest
 
-from cat_ai import CatAI, Obs
+from cat_ai import SCENARIOS, CatAI, Obs
 from sim import World, blocked
 
 
@@ -27,10 +27,52 @@ class CatAITest(unittest.TestCase):
         self.assertEqual((out[-1].state, out[-1].left, out[-1].right), ("sleep", 0, 0))
 
     def test_long_run_stays_in_room(self):
-        world = World(seed=3)
-        while world.t < 900:
-            world.step()
-            self.assertFalse(blocked(world.x, world.y, 0.09))
+        for scenario in (*SCENARIOS, "mix"):
+            world = World(seed=3, scenario=scenario)
+            while world.t < 900:
+                world.step()
+                self.assertFalse(blocked(world.x, world.y, 0.09), scenario)
+
+    def awake(self, scenario):
+        """Кот шевелится перед камерой, потом замирает по центру."""
+        ai = CatAI(rng=random.Random(1), scenario=scenario)
+        out = run(ai, 0, 2, lambda t: Obs(cat=(0.0, 1.8 - 0.3 * t)))
+        return ai, out
+
+    def test_ambush_hides_wags_and_dashes_on_pir(self):
+        ai, out = self.awake("ambush")
+        out += run(ai, 2, 8, lambda t: Obs())
+        states = [a.state for a in out]
+        self.assertIn("hide", states)
+        self.assertEqual((ai.state, out[-1].left, out[-1].right, out[-1].tail),
+                         ("lurk", 0, 0, 2))
+        out = run(ai, 10, 0.1, lambda t: Obs(pir=1))
+        self.assertEqual(out[0].state, "dash")
+        self.assertGreater(out[0].left + out[0].right, 0)  # вперёд, от кота сзади
+
+    def test_ambush_looks_around_if_nobody_came(self):
+        ai, _ = self.awake("ambush")
+        out = run(ai, 2, 22, lambda t: Obs())
+        self.assertIn("search", [a.state for a in out])
+
+    def test_curious_squeaks_once_and_backs_off(self):
+        ai = CatAI(rng=random.Random(1), scenario="curious")
+        out = run(ai, 0, 6, lambda t: Obs(cat=(0.0, max(1.0, 1.8 - 0.3 * t))))
+        states = [a.state for a in out]
+        self.assertLess(states.index("gaze"), states.index("back"))
+        gaze = [a for a in out if a.state == "gaze"]
+        self.assertEqual(sum(a.squeak for a in gaze), 1)
+        self.assertTrue(all((a.left, a.right) == (0, 0) for a in gaze))
+        self.assertTrue(all(a.left == a.right < 0 for a in out if a.state == "back"))
+        self.assertTrue(all(a.left + a.right <= 0 for a in out))  # к коту не едет
+
+    def test_mix_uses_every_scenario(self):
+        ai = CatAI(rng=random.Random(2), scenario="mix")
+        picked = set()
+        for _ in range(100):
+            ai._pick()
+            picked.add(ai.scenario)
+        self.assertEqual(picked, set(SCENARIOS))
 
 
 if __name__ == "__main__":
