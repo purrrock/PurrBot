@@ -77,6 +77,7 @@ static void update_imu(void)
     if (!mpu6050_read(&sample)) {
         if (++imu_errors >= IMU_MAX_ERRORS) {
             imu_present = false;
+            imu_reset(); /* телеметрия не должна отдавать старое */
             log_printf("imu: lost\r\n");
             safety_stop("imu lost");
             safety_set_lifted(false, "");

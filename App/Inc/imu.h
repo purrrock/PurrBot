@@ -49,4 +49,7 @@ imu_posture_t imu_posture(void);
 int32_t imu_yaw_cdeg(void);
 void imu_yaw_zero(void);
 
+/* То же, свёрнутое в -17999..18000, для телеметрии. */
+int32_t imu_heading_cdeg(void);
+
 #endif

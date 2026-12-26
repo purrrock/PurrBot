@@ -42,6 +42,16 @@ class FindTest(unittest.TestCase):
         brain._find(4.0)
         self.assertEqual(brain.finder.ai.state, "search")
 
+    def test_lifted_pauses_mode(self):
+        sent = bytearray()
+        brain = Brain(sent.extend, log=lambda s: None)
+        brain.finder = FindCat()
+        brain.telemetry = Telemetry(0, 0, 0, 0, 0, "-", 0, 0, posture=1)
+        brain.move = (400, 400, 5.0)
+        brain._find(1.0)
+        self.assertIsNone(brain.move)
+        self.assertIsNotNone(brain.finder)
+
     def test_ir_field_and_manual_cancel(self):
         self.assertEqual(parse_telemetry("0,T,0,0,0,0,0,-,0,0,5").ir, 5)
         brain = Brain(lambda b: None, log=lambda s: None)

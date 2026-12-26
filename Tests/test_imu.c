@@ -74,6 +74,13 @@ static void test_yaw(void)
     feed(turn, 4000);
     assert(abs(imu_yaw_cdeg() - 72000) <= 50);
 
+    /* Для телеметрии - в пределах полуоборота. */
+    assert(abs(imu_heading_cdeg()) <= 50);
+    imu_yaw_zero();
+    turn.gz = (int16_t)(s.gz + DPS(90) * IMU_UP_SIGN);
+    feed(turn, 3000);
+    assert(abs(imu_heading_cdeg() + 9000) <= 10);
+
     /* Пропуск в опросе не добавляет угол. */
     int32_t before = imu_yaw_cdeg();
     tick += 5000;

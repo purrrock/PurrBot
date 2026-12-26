@@ -46,8 +46,8 @@ class Control:
             if self.driver == who:
                 brain.drive(0, 0, 0, now)
                 self.driver = None
-        elif not brain.linked:
-            self.latched.add(who)  # связь вернётся - сами не поедем
+        elif not brain.linked or (brain.telemetry and brain.telemetry.posture):
+            self.latched.add(who)  # связь или пол вернутся - сами не поедем
         elif who not in self.latched:
             self.driver = who
             brain.drive(left, right, DRIVE_S, now)
@@ -136,7 +136,8 @@ class Server:
                 "wheels": brain.wheels()}
         if t:
             data.update(bumpers=t.bumpers, fault=t.fault, vbat=t.vbat_mv,
-                        source=t.source, pir=t.pir, ir=t.ir)
+                        source=t.source, pir=t.pir, ir=t.ir,
+                        posture=t.posture, yaw=t.yaw)
         self._status = (now, data)
 
 

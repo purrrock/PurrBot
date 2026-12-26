@@ -135,6 +135,7 @@ class World:
         self.stm.frame_in(f"{self.seq},W,{act.tail}", ms)
         self.seq = (self.seq + 1) % 256
         self.stm.ir = self.ir()
+        self.stm.yaw = round(math.degrees(self.a) * 100)
         self.stm.update(ms)
         left, right = (v / 1000 * VMAX for v in self.stm.wheels)
         a = self.a + (right - left) / BASE * DT

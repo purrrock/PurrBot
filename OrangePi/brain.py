@@ -115,6 +115,10 @@ class Brain:
             self.cancel_find()  # пульт отменяет поиск
             self.move = None
             return
+        if t.posture:  # в руках: режим ждёт, пока поставят
+            self.move = None
+            self._still(now)
+            return
         fresh = self.cat and now - self.cat[0] < CAT_FRESH_S
         act = self.finder.update(now, Obs(cat=self.cat[1] if fresh else None,
                                           bumper=t.bumpers or (3 if t.source == "B" else 0),
@@ -165,10 +169,12 @@ class Brain:
             self.linked = True
             self.log("связь с STM32 есть")
         old = self.telemetry
-        key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir, x.ir)
+        key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir, x.ir,
+                         x.posture)
         if old is None or key(old) != key(t):
             self.log(f"бампер={t.bumpers} авария={t.fault} "
-                     f"управляет={t.source} off_req={t.off_req} pir={t.pir} ик={t.ir}")
+                     f"управляет={t.source} off_req={t.off_req} pir={t.pir} ик={t.ir} "
+                     f"положение={t.posture}")
         self.telemetry = t
 
     def tick(self, now):
@@ -184,6 +190,8 @@ class Brain:
             self.send("H", 1)
         if self.finder:
             self._find(now)
+        if self.telemetry and self.telemetry.posture:
+            self.move = None  # поставят - сами не поедем
         if self.move and now >= self.next_motors:
             left, right, until = self.move
             if now >= until:

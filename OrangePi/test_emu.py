@@ -38,6 +38,45 @@ class LinkTest(unittest.TestCase):
         self.assertEqual(proto.parse_telemetry(body).pir, 1)
         self.assertIsNone(proto.parse_telemetry("0,T,0,0,0,0,0,-,0").pir)
 
+    def test_imu_telemetry(self):
+        t = proto.parse_telemetry("0,T,0,0,0,0,0,-,0,0,0,1,-9000")
+        self.assertEqual((t.posture, t.yaw), (1, -9000))
+        self.assertIsNone(proto.parse_telemetry("0,T,0,0,0,0,0,-,0,0,0,0,-").yaw)
+        old = proto.parse_telemetry("0,T,0,0,0,0,0,-,0,0,0")
+        self.assertEqual((old.posture, old.yaw), (0, None))
+
+    def test_lifted_stops_and_does_not_resume(self):
+        self.run_ms(300)
+        self.brain.command("w 10", self.ms / 1000)
+        self.run_ms(300)
+        self.robot.command("up", self.ms)
+        self.assertEqual(self.robot.wheels, (0, 0))
+        self.run_ms(300)
+        self.assertEqual(self.brain.telemetry.posture, 1)
+        self.robot.command("up", self.ms)  # поставили
+        self.run_ms(300)
+        self.assertEqual(self.robot.wheels, (0, 0))
+
+    def test_web_lifted_needs_release(self):
+        control, n = Control(), iter(range(100))
+
+        def page(speed):
+            msg = {"id": "a", "n": next(n), "l": speed, "r": speed, "stop": False}
+            control.apply(self.brain, msg, self.ms / 1000)
+            self.run_ms(100)
+
+        self.run_ms(300)
+        self.robot.command("flip", self.ms)
+        self.run_ms(100)
+        page(500)
+        self.robot.command("flip", self.ms)
+        self.run_ms(100)
+        page(500)
+        self.assertEqual(self.robot.wheels, (0, 0))
+        page(0)
+        page(500)
+        self.assertEqual(self.robot.wheels, (500, 500))
+
     def test_drive_and_auto_stop(self):
         self.run_ms(300)
         self.brain.command("w 1", self.ms / 1000)

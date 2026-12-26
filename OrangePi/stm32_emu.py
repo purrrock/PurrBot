@@ -13,6 +13,7 @@ HELP = """bl br bb  - удар бампером (левый, правый, об�
 r         - нажать / отпустить кнопку пульта "вперёд"
 il ic ir  - препятствие перед ИК-датчиком: есть / нет
 pir       - движение у датчика PIR: есть / нет
+up flip   - подняли, перевернули: да / нет
 f         - авария драйвера (nFAULT)
 low       - разряд батареи (off_req; в прошивке пока не реализовано)
 i         - состояние
@@ -81,10 +82,12 @@ class Robot:
         self.tail_command = 0
         self.fault = self.off_req = self.pir = self.ir = 0
         self.seq = 0
+        self.posture = 0  # как imu_posture_t
+        self.yaw = 0      # сотые градуса; None - нет IMU
         self.shown = "boot"
 
     def _drive(self, source, wheels, now):
-        if self.ir and sum(wheels) > 0:
+        if self.posture or (self.ir and sum(wheels) > 0):
             return
         if (self.source, self.wheels) != (source, wheels):
             self.log(f"моторы L={wheels[0]} R={wheels[1]} ({source})")
@@ -131,7 +134,15 @@ class Robot:
                 self._drive("O", tuple(values), now)
 
     def command(self, name, now):
-        if name in ("bl", "br", "bb"):
+        if name in ("up", "flip"):
+            posture = 1 if name == "up" else 3
+            self.posture = 0 if self.posture == posture else posture
+            if self.posture:
+                self.stop("подняли" if posture == 1 else "перевернули")
+            self.log(f"положение={self.posture}")
+        elif name in ("bl", "br", "bb"):
+            if self.posture:
+                return
             self.stop("бампер")
             self.bump = (now, {"bl": 1, "br": 2, "bb": 3}[name])
         elif name == "r":
@@ -193,7 +204,8 @@ class Robot:
         bumpers = self.bump[1] if self.bump and not self.source else 0
         source = "B" if self.bump else self.source or "-"
         body = (f"{self.seq},T,{bumpers},{self.fault},0,0,0,"
-                f"{source},{self.off_req},{self.pir},{self.ir}")
+                f"{source},{self.off_req},{self.pir},{self.ir},"
+                f"{self.posture},{'-' if self.yaw is None else self.yaw}")
         self.seq = (self.seq + 1) % 256
         return proto.frame(body)
 

@@ -190,3 +190,12 @@ void imu_yaw_zero(void)
 {
     yaw = 0;
 }
+
+int32_t imu_heading_cdeg(void)
+{
+    int32_t a = imu_yaw_cdeg() % 36000;
+
+    if (a > 18000) a -= 36000;
+    if (a <= -18000) a += 36000;
+    return a;
+}

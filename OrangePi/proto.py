@@ -57,13 +57,19 @@ class Telemetry:
     off_req: int
     pir: int | None = None  # None: прошивка без этого поля
     ir: int = 0  # биты: 1 левый, 2 центр, 4 правый
+    posture: int = 0  # 0 на колёсах, 1 подняли, 2 наклон, 3 вверх ногами
+    yaw: int | None = None  # сотые градуса, против часовой плюс; None: нет IMU
 
 
 def parse_telemetry(body: str):
     f = body.split(",")
-    if len(f) not in (9, 10, 11) or f[1] != "T":
+    if len(f) not in (9, 10, 11, 13) or f[1] != "T":
         return None
     try:
-        return Telemetry(*map(int, f[2:7]), f[7], int(f[8]), *map(int, f[9:]))
+        imu = []
+        if len(f) == 13:
+            imu = [int(f[11]), None if f[12] == "-" else int(f[12])]
+        return Telemetry(*map(int, f[2:7]), f[7], int(f[8]),
+                         *map(int, f[9:11]), *imu)
     except ValueError:
         return None
