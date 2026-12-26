@@ -33,6 +33,7 @@ static uint32_t last_command;
 static uint32_t last_stop;
 static bool fault_seen; /* усыплённый драйвер nFAULT не показывает */
 static bool remote_locked = true;
+static bool lifted;
 static enum { BUMP_IDLE, BUMP_PAUSE, BUMP_BACK, BUMP_TURN } bump_phase;
 static uint32_t bump_start;
 static bool bump_left, bump_right;
@@ -81,6 +82,21 @@ void safety_stop(const char *reason)
     log_printf("stop: %s\r\n", reason);
 }
 
+void safety_set_lifted(bool on, const char *reason)
+{
+    bool was = lifted;
+
+    lifted = on;
+    if (on && !was) {
+        safety_stop(reason);
+    }
+}
+
+bool safety_lifted(void)
+{
+    return lifted;
+}
+
 static bool obstacle(void)
 {
     return inputs_active(IN_IR_LEFT) || inputs_active(IN_IR_CENTER)
@@ -95,7 +111,9 @@ bool safety_drive(source_t src, int left, int right)
     /* Команды Orange Pi идут потоком: отказы для неё в лог не пишем. */
     bool quiet = src == SRC_BRAIN;
 
-    if (bump_phase != BUMP_IDLE) {
+    if (lifted) {
+        if (!quiet) log_printf("blocked: lifted\r\n");
+    } else if (bump_phase != BUMP_IDLE) {
         if (!quiet) log_printf("busy: bump reaction\r\n");
     } else if (driving && src < source) {
         if (!quiet) log_printf("busy: higher priority\r\n");
@@ -177,7 +195,8 @@ void safety_update(uint32_t pressed)
     };
     uint32_t now = HAL_GetTick();
 
-    if (pressed & (IN_BIT(IN_BUMP_LEFT) | IN_BIT(IN_BUMP_RIGHT))) {
+    /* В руках бампер не запускает отъезд. */
+    if (!lifted && (pressed & (IN_BIT(IN_BUMP_LEFT) | IN_BIT(IN_BUMP_RIGHT)))) {
         bump_left = inputs_active(IN_BUMP_LEFT);
         bump_right = inputs_active(IN_BUMP_RIGHT);
         safety_stop("bumper");

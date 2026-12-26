@@ -49,10 +49,12 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     App/Src/brain.c
     App/Src/buzzer.c
     App/Src/clock_fallback.c
+    App/Src/imu.c
     App/Src/inputs.c
     App/Src/link.c
     App/Src/log.c
     App/Src/motors.c
+    App/Src/mpu6050.c
     App/Src/proto.c
     App/Src/safety.c
     App/Src/tail.c

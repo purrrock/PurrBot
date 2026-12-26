@@ -6,12 +6,14 @@
 
 #include "buzzer.h"
 #include "clock_fallback.h"
+#include "imu.h"
 #include "inputs.h"
 #include "iwdg.h"
 #include "link.h"
 #include "log.h"
 #include "main.h"
 #include "motors.h"
+#include "mpu6050.h"
 #include "safety.h"
 #include "tail.h"
 #include "tim.h"
@@ -24,6 +26,9 @@
 /* SR602 не слушаем после включения и сразу после остановки. */
 #define PIR_WARMUP_MS      10000u
 #define PIR_QUIET_MS       5000u
+#define IMU_PERIOD_MS      10u
+#define IMU_RETRY_MS       2000u
+#define IMU_MAX_ERRORS     5
 
 static int remote_left, remote_right;
 static uint32_t last_blink;
@@ -31,6 +36,80 @@ static bool auto_squeak; /* после старта выключен: не бу�
 static uint32_t last_squeak;
 static uint32_t squeak_delay = 2000u; /* первый писк сразу после включения */
 static uint32_t rnd;
+static bool imu_present;
+static int imu_errors;
+static uint32_t imu_last;
+
+static void imu_start(void)
+{
+    uint8_t who;
+
+    imu_present = mpu6050_init(&who);
+    imu_errors = 0;
+    if (imu_present) {
+        imu_reset();
+        log_printf("imu: WHO_AM_I=0x%02X ok, keep still\r\n", who);
+    }
+}
+
+/*
+ * Без датчика робот ездит как раньше (стол без MPU-6050). Если датчик
+ * пропал на ходу - один раз стоп, потом запрет снимается.
+ */
+static void update_imu(void)
+{
+    static const char *const names[] = {"level", "lifted", "tilted", "flipped"};
+    static imu_posture_t shown = IMU_LEVEL;
+    static bool was_calibrated;
+    uint32_t now = HAL_GetTick();
+    imu_sample_t sample;
+
+    if (now - imu_last < (imu_present ? IMU_PERIOD_MS : IMU_RETRY_MS)) {
+        return;
+    }
+    imu_last = now;
+    if (!imu_present) {
+        imu_start(); /* молча, пока не ответит */
+        shown = IMU_LEVEL;
+        was_calibrated = false;
+        return;
+    }
+    if (!mpu6050_read(&sample)) {
+        if (++imu_errors >= IMU_MAX_ERRORS) {
+            imu_present = false;
+            log_printf("imu: lost\r\n");
+            safety_stop("imu lost");
+            safety_set_lifted(false, "");
+        }
+        return;
+    }
+    imu_errors = 0;
+    imu_update(&sample, now);
+
+    if (imu_calibrated() && !was_calibrated) {
+        was_calibrated = true;
+        log_printf("imu: calibrated\r\n");
+    }
+    imu_posture_t posture = imu_posture();
+    if (posture != shown) {
+        shown = posture;
+        log_printf("imu: %s\r\n", names[posture]);
+    }
+    safety_set_lifted(posture != IMU_LEVEL, names[posture]);
+}
+
+static void print_imu(void)
+{
+    if (!imu_present) {
+        log_printf("imu: absent\r\n");
+        return;
+    }
+    int32_t yaw = imu_yaw_cdeg();
+    long a = yaw < 0 ? -(long)yaw : (long)yaw;
+
+    log_printf("imu: yaw=%s%ld.%02ld posture=%d cal=%d\r\n", yaw < 0 ? "-" : "",
+               a / 100, a % 100, (int)imu_posture(), imu_calibrated() ? 1 : 0);
+}
 
 /*
  * Движение кота (или человека) рядом. На ходу датчик видит движение самого
@@ -43,7 +122,7 @@ static void update_pir(uint32_t pressed)
     if (!(pressed & IN_BIT(IN_PIR))) {
         return;
     }
-    if (safety_moving() || safety_reacting() || now < PIR_WARMUP_MS
+    if (safety_moving() || safety_reacting() || safety_lifted() || now < PIR_WARMUP_MS
         || now - safety_last_stop() < PIR_QUIET_MS) {
         log_printf("pir: ignored\r\n");
         return;
@@ -116,7 +195,7 @@ static void handle_command(int c)
     /* Эхо распознанной команды. */
     if (c == ' ') {
         log_printf("space Ok\r\n");
-    } else if (c != '\0' && strchr("wsadqe+-vpm1234", c) != NULL) {
+    } else if (c != '\0' && strchr("wsadqe+-vpm1234iz", c) != NULL) {
         log_printf("%c Ok\r\n", c);
     }
 
@@ -140,10 +219,16 @@ static void handle_command(int c)
         auto_squeak = !auto_squeak;
         log_printf("auto squeak %s\r\n", auto_squeak ? "on" : "off");
         break;
+    case 'i': print_imu(); break;
+    case 'z':
+        imu_yaw_zero();
+        print_imu();
+        break;
     default:
         log_printf("unknown command\r\n"
                    "w/s a/d q/e - move, space - stop, +/- - speed, "
-                   "v - duty limit, p 1-4 - sounds, m - auto squeak\r\n");
+                   "v - duty limit, p 1-4 - sounds, m - auto squeak, "
+                   "i - imu, z - zero yaw\r\n");
         break;
     }
 }
@@ -184,6 +269,10 @@ void app_init(void)
     if (clock_hse_failed()) {
         log_printf("HSE failed, running on HSI 64 MHz\r\n");
     }
+    imu_start();
+    if (!imu_present) {
+        log_printf("imu: not found\r\n");
+    }
 }
 
 void app_loop(void)
@@ -197,6 +286,7 @@ void app_loop(void)
         handle_command(c);
     }
 
+    update_imu(); /* раньше команд движения этого прохода */
     safety_update(pressed);
     update_remote();
     link_update();

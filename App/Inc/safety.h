@@ -6,7 +6,7 @@
 
 /*
  * Единственное место, откуда управляют моторами.
- * Приоритет: авария драйвера и бампер > пульт > терминал > Orange Pi.
+ * Приоритет: подняли > авария драйвера и бампер > пульт > терминал > Orange Pi.
  */
 typedef enum {
     SRC_BRAIN, /* Orange Pi */
@@ -21,6 +21,13 @@ typedef enum {
  * false — команда отклонена.
  */
 bool safety_drive(source_t src, int left, int right);
+
+/*
+ * Робот поднят или перевёрнут: стоп и отказ всем источникам, пока не
+ * вызовут с false. reason пишется в лог при остановке.
+ */
+void safety_set_lifted(bool on, const char *reason);
+bool safety_lifted(void);
 
 /* Остановить моторы и отменить реакцию на удар. */
 void safety_stop(const char *reason);

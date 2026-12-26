@@ -93,6 +93,45 @@ static void test_tail(void)
     assert(htim1.compare == 0);
 }
 
+static void test_lifted(void)
+{
+    run(2000);
+    safety_stop("test");
+    safety_remote_released();
+    assert(safety_drive(SRC_REMOTE, 100, 100));
+    safety_set_lifted(true, "lifted");
+    assert(!safety_moving() && left == 0 && right == 0);
+
+    /* Никто не может ехать, в том числе назад и на месте. */
+    safety_remote_released();
+    assert(!safety_drive(SRC_REMOTE, -100, -100));
+    assert(!safety_drive(SRC_TERMINAL, -100, 100));
+    assert(!safety_drive(SRC_BRAIN, 500, 500));
+
+    /* Бампер в руках не запускает отъезд. */
+    in[IN_BUMP_LEFT] = true;
+    safety_update(IN_BIT(IN_BUMP_LEFT));
+    in[IN_BUMP_LEFT] = false;
+    run(2000);
+    assert(!safety_reacting() && left == 0);
+
+    /* Поставили: сами не поехали, пульт - только после отпускания. */
+    safety_set_lifted(false, "level");
+    assert(!safety_moving() && left == 0);
+    assert(!safety_drive(SRC_REMOTE, 100, 100));
+    safety_remote_released();
+    assert(safety_drive(SRC_REMOTE, 100, 100));
+
+    /* Подняли посреди реакции на удар. */
+    in[IN_BUMP_RIGHT] = true;
+    safety_update(IN_BIT(IN_BUMP_RIGHT));
+    in[IN_BUMP_RIGHT] = false;
+    safety_set_lifted(true, "lifted");
+    run(2000);
+    assert(!safety_reacting() && !safety_moving() && left == 0);
+    safety_set_lifted(false, "level");
+}
+
 int main(void)
 {
     /* Терминал: стоп через 1 с; смена скорости не продлевает команду. */
@@ -178,6 +217,7 @@ int main(void)
     in[IN_IR_LEFT] = false;
 
     test_tail();
+    test_lifted();
     puts("safety: OK");
     return 0;
 }

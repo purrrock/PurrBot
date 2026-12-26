@@ -17,6 +17,8 @@ jobs:
           ./test_safety
           gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_link.c App/Src/proto.c App/Src/brain.c -o test_link
           ./test_link
+          gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_imu.c App/Src/imu.c -o test_imu
+          ./test_imu
       - name: Build
         run: |
           for preset in Debug Release; do
