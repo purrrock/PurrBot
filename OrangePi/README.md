@@ -53,6 +53,7 @@ python brain.py --web 8080
 ```
 python sim.py                             # окно: мышью двигать кота, q - тихие часы
 python sim.py --headless 1800 --seed 1    # полчаса без окна, статистика
+python sim.py --headless 1800 --seed 1 --check  # то же с порогами, как в CI
 python sim.py --scenario ambush           # mouse (по умолчанию), ambush, curious, mix
 ```
 

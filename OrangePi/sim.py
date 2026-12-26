@@ -3,6 +3,7 @@
 python sim.py                  окно; мышью можно двигать кота
 python sim.py --web 8001       страница в браузере (tkinter не нужен)
 python sim.py --headless 1800  прогон без окна, статистика
+  --check                      код 1, если статистика вышла за пороги LIMITS (для CI)
 --scenario mouse|ambush|curious|mix  какой сценарий играть
 """
 import argparse
@@ -21,6 +22,10 @@ R = 0.1                              # радиус робота
 VMAX, BASE = 0.5, 0.15               # м/с при 1000; колея, м
 FOV, RANGE = math.radians(160), 2.5  # камера
 DT = 0.05
+# Пороги --check на 1800 с сценария mouse. Нарочно широкие: ловят поломку
+# (кот не просыпается, робот не убегает, бьётся о стены), а не настройку.
+LIMITS = {"с: sleep": (600, 1650), "с: dash": (5, 600), "с: caught": (30, 600),
+          "прыжки кота": (5, 100), "писки": (10, 200), "удары": (0, 20)}
 
 
 def wrap(a):
@@ -167,6 +172,13 @@ def tail_angle(mode, t):
     return 0.0
 
 
+def check(stats):
+    """Показатели вне LIMITS, по строке на каждый."""
+    return [f"{name}: {stats[name]:.0f}, ожидалось от {low} до {high}"
+            for name, (low, high) in LIMITS.items()
+            if not low <= stats[name] <= high]
+
+
 def gui(world):
     import tkinter as tk
     S = 200  # пикселей на метр
@@ -241,7 +253,11 @@ def main():
     ap.add_argument("--play", action="store_true", help='режим "Игра"')
     ap.add_argument("--scenario", choices=(*SCENARIOS, "mix"), default="mouse")
     ap.add_argument("--web", type=int, metavar="ПОРТ", help="симулятор в браузере")
+    ap.add_argument("--check", action="store_true", help="проверить статистику")
     args = ap.parse_args()
+    if args.check and (args.headless != 1800 or args.find or args.play
+                       or args.web or args.scenario != "mouse"):
+        ap.error("--check: только с --headless 1800 и сценарием mouse")
     mode = ("play" if args.play else "find" if args.find
             else {"mouse": "cat"}.get(args.scenario, args.scenario))
     if args.web:
@@ -257,6 +273,10 @@ def main():
             break
     for name, value in sorted(world.stats.items()):
         print(f"{name:14} {value:8.0f}")
+    if args.check:
+        errors = check(world.stats)
+        if errors:
+            raise SystemExit("\n".join(["симулятор: поведение сломано", *errors]))
 
 
 if __name__ == "__main__":

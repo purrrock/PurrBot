@@ -40,3 +40,5 @@ jobs:
         run: |
           pip install -r requirements.txt
           python -m unittest
+      - name: Simulator run
+        run: python sim.py --headless 1800 --seed 1 --check

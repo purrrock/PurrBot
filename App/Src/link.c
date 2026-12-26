@@ -133,7 +133,7 @@ static void handle(const msg_t *m)
         }
         break;
     case MSG_SOUND:
-        /* Номера в кадре идут в порядке sound_t; mute глушит только автописк. */
+        /* Номера в кадре идут в порядке sound_t; клавиша m на них не влияет. */
         buzzer_play((sound_t)(m->sound - 1));
         break;
     case MSG_TAIL:

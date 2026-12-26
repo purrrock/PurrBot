@@ -18,7 +18,7 @@
 
 #define HEARTBEAT_MS       500u
 #define SPEED_STEP         100
-/* PurrBot сам пищит через случайное время из этого диапазона. */
+/* Автописк (включает m): пауза между писками, случайная из этого диапазона. */
 #define SQUEAK_MIN_MS      15000u
 #define SQUEAK_MAX_MS      45000u
 /* SR602 не слушаем после включения и сразу после остановки. */
@@ -27,9 +27,9 @@
 
 static int remote_left, remote_right;
 static uint32_t last_blink;
-static bool muted;
+static bool auto_squeak; /* после старта выключен: не будить кота */
 static uint32_t last_squeak;
-static uint32_t squeak_delay = 2000u; /* первый писк вскоре после старта */
+static uint32_t squeak_delay = 2000u; /* первый писк сразу после включения */
 static uint32_t rnd;
 
 /*
@@ -49,7 +49,7 @@ static void update_pir(uint32_t pressed)
         return;
     }
     log_printf("pir: motion\r\n");
-    if (!muted && !buzzer_busy()) {
+    if (!buzzer_busy()) {
         buzzer_play(SOUND_SURPRISED);
     }
 }
@@ -137,13 +137,13 @@ static void handle_command(int c)
     case '3': buzzer_play(SOUND_SCARED); break;
     case '4': buzzer_play(SOUND_HAPPY); break;
     case 'm':
-        muted = !muted;
-        log_printf("auto squeak %s\r\n", muted ? "off" : "on");
+        auto_squeak = !auto_squeak;
+        log_printf("auto squeak %s\r\n", auto_squeak ? "on" : "off");
         break;
     default:
         log_printf("unknown command\r\n"
                    "w/s a/d q/e - move, space - stop, +/- - speed, "
-                   "v - duty limit, p 1-4 - sounds, m - mute\r\n");
+                   "v - duty limit, p 1-4 - sounds, m - auto squeak\r\n");
         break;
     }
 }
@@ -203,7 +203,7 @@ void app_loop(void)
     tail_update();
     update_pir(pressed);
 
-    if (!muted && !buzzer_busy() && now - last_squeak >= squeak_delay) {
+    if (auto_squeak && !buzzer_busy() && now - last_squeak >= squeak_delay) {
         last_squeak = now;
         squeak_delay = SQUEAK_MIN_MS + random_next() % (SQUEAK_MAX_MS - SQUEAK_MIN_MS);
         buzzer_play(SOUND_SQUEAK);
