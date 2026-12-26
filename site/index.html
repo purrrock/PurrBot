@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PurrBot — домашний робот для кота</title>
+<meta name="description" content="Открытый проект робота-мыши, который развлекает кота и помогает хозяину присматривать за ним.">
+<link rel="icon" href="img/purrbot-icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="img/purrbot-logo-dark.svg">
+    <img src="img/purrbot-logo-light.svg" alt="PurrBot: мышь-робот с антенной радара" width="240">
+  </picture>
+  <div>
+    <h1>Кот охотится не за тележкой, а за хвостом</h1>
+    <p>PurrBot — домашний робот, который ведёт себя как мышь: замирает, дёргается, удирает, прячется за углом и иногда даёт себя поймать.</p>
+    <a class="button" href="https://github.com/purrrock/PurrBot">Открыть проект на GitHub</a>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Что уже работает</h2>
+    <p>Идёт первый этап: ходовая платформа.</p>
+    <ul class="status">
+      <li class="done">Прошивка STM32 запускается, пищит и реагирует на бампер и пульт (проверено проводками)</li>
+      <li class="done">Страница управления с телефона и симулятор поведения</li>
+      <li>Моторы и датчики скорости колёс</li>
+      <li>Хвост на сервоприводе</li>
+      <li>Связь с Orange Pi на настоящем железе</li>
+    </ul>
+    <p><a href="https://github.com/purrrock/PurrBot/blob/main/Plan.md">Подробный план работ</a></p>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Управление с телефона</h2>
+      <p>Видео, джойстик, ограничение скорости и большая кнопка «Стоп». Робот останавливается, если закрыть страницу или пропадёт Wi-Fi.</p>
+      <p>На снимке вместо камеры пока заглушка.</p>
+    </div>
+    <img src="img/page-preview.png" alt="Страница управления: видео, джойстик и кнопка «Стоп»" width="390" loading="lazy">
+  </section>
+
+  <section>
+    <h2>Как он будет играть</h2>
+    <dl>
+      <dt>Мышь</dt><dd>Короткие рывки по дуге от кота, остановки, иногда даёт себя поймать.</dd>
+      <dt>Засада</dt><dd>Прячется за мебелью и шевелит хвостом.</dd>
+      <dt>Любопытство</dt><dd>Замечает кота, тихо пищит и отъезжает.</dd>
+    </dl>
+    <p>Спящего кота робот не трогает.</p>
+  </section>
+
+  <section>
+    <h2>Как он устроен</h2>
+    <dl>
+      <dt>Orange Pi Zero 4</dt><dd>Камера, звук, Wi-Fi, распознавание кота и игровые сценарии.</dd>
+      <dt>STM32 Blue Pill</dt><dd>Моторы, датчики, хвост и аварийная остановка. Если Linux зависнет, STM32 сам остановит моторы.</dd>
+      <dt>Корпус</dt><dd>Низкий и округлый, диаметром около 20 см, на двух ведущих колёсах.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Безопасность кота и дома</h2>
+    <ul>
+      <li>Никаких лазерных указок и резких вспышек.</li>
+      <li>Без ультразвуковых дальномеров: кот их слышит.</li>
+      <li>Короткий прочный хвост, насадка отсоединяется при сильном рывке.</li>
+      <li>Физические выключатели камеры и микрофона, удалённый доступ только через VPN.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Код проекта открыт по лицензии <a href="https://github.com/purrrock/PurrBot/blob/main/LICENSE">MIT</a>.</p>
+</footer>
+</body>
+</html>
