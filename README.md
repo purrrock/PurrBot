@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/purrbot-logo-dark.svg">
+    <img alt="Логотип PurrBot: мышь-робот с антенной радара" src="Docs/purrbot-logo-light.svg" width="240">
+  </picture>
+</p>
+
 # PurrBot — домашний робот для кота
 
 **Автономный домашний робот-компаньон** с двумя задачами: развлекать кота и давать хозяину возможность наблюдать за питомцем и общаться с ним.
