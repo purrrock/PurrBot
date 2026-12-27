@@ -96,6 +96,7 @@ class World:
         self.seq = 0
         self.quiet = False
         self.action = None
+        self.pushing = 0.0  # сколько секунд колёса упираются
         self.shown = "sleep"
         self.stats = collections.Counter()
 
@@ -113,7 +114,7 @@ class World:
                and visible(self.x, self.y, self.cat.x, self.cat.y))
         bumper = self.stm.bump[1] if self.stm.bump else 0
         return Obs((bearing, dist) if seen else None, bumper, int(pir), self.quiet,
-                   self.ir(), self.a)
+                   self.ir(), self.a, self.stm.stall)
 
     def ir(self):
         """Три луча по 15 см от корпуса: левый, центр, правый."""
@@ -144,6 +145,14 @@ class World:
         self.a = wrap(a)
         if not blocked(x, y, R):
             self.x, self.y = x, y
+            self.pushing = 0.0
+        elif v <= 0 and (left or right):
+            # Сзади бампера нет: упор виден только по энкодерам.
+            self.pushing += DT
+            if self.pushing >= 0.5:
+                self.pushing = 0.0
+                self.stm.stalled(ms)
+                self.stats["заклинивания"] += 1
         elif not self.stm.bump and v > 0:  # бампер только спереди
             side = "br" if blocked(self.x + R * math.cos(a - 0.5),
                                    self.y + R * math.sin(a - 0.5), 0.05) else "bl"

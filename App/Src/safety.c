@@ -307,6 +307,11 @@ bool safety_reacting(void)
     return bump_phase != BUMP_IDLE;
 }
 
+bool safety_stalled(void)
+{
+    return stall_block && HAL_GetTick() - stall_time < STALL_RETRY_MS;
+}
+
 source_t safety_source(void)
 {
     return source;

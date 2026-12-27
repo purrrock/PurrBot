@@ -181,6 +181,7 @@ function show(s) {
     if (s.find) text += '<br>' + s.find;
     if (s.held) text += '<br>⏸ стоп из терминала: нажмите «СТОП»';
     if (s.fault) text += '<br>⚠ авария драйвера';
+    if (s.stall) text += '<br>⚠ заклинило колесо: езжайте в другую сторону';
     if (s.posture) text += '<br>⚠ ' + ['', 'подняли', 'наклон', 'вверх ногами'][s.posture];
     if (s.yaw != null) text += '<br>Курс: ' + Math.round(s.yaw / 100) + '°';
   }

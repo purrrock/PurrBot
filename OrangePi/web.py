@@ -138,7 +138,7 @@ class Server:
         if t:
             data.update(bumpers=t.bumpers, fault=t.fault, vbat=t.vbat_mv,
                         source=t.source, pir=t.pir, ir=t.ir,
-                        posture=t.posture, yaw=t.yaw, held=t.held)
+                        posture=t.posture, yaw=t.yaw, held=t.held, stall=t.stall)
         self._status = (now, data)
 
 

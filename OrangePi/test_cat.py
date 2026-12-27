@@ -2,6 +2,7 @@ import random
 import unittest
 
 from cat_ai import SCENARIOS, CatAI, Obs
+from find_cat import FindCat
 from sim import World, blocked
 
 
@@ -25,6 +26,35 @@ class CatAITest(unittest.TestCase):
         self.assertTrue({"turn", "caught"} & {a.state for a in out})
         out = run(ai, 8, 1, lambda t: Obs(cat=(0.0, 0.4), quiet=True))
         self.assertEqual((out[-1].state, out[-1].left, out[-1].right), ("sleep", 0, 0))
+
+    def test_stall_backs_off_then_turns(self):
+        ai = CatAI(rng=random.Random(1))
+        ai.enter("dash", 0, 5)
+        ai.active_at = ai.play_from = 0
+        ahead = ai.update(0.0, Obs())
+        self.assertGreater(ahead.left + ahead.right, 0)
+        out = run(ai, 0.05, 1.0, lambda t: Obs(stall=int(t < 0.2)))
+        self.assertEqual((out[0].state, out[0].left, out[0].right), ("unstick", -400, -400))
+        self.assertEqual(out[-1].state, "escape")
+
+    def test_repeated_stall_gives_up(self):
+        ai = CatAI(rng=random.Random(1))
+        ai.enter("dash", 0, 5)
+        ai.active_at = ai.play_from = 0
+        for i in range(3):
+            ai.update(i * 2.0, Obs(stall=1))
+            ai.update(i * 2.0 + 0.05, Obs())
+        self.assertEqual(ai.state, "sleep")
+        self.assertGreater(ai.awake_at, 60)
+
+    def test_find_backs_off_on_stall(self):
+        finder = FindCat(rng=random.Random(1))
+        finder.enter("drive", 0, 5)
+        finder.start = 0
+        finder.update(0.0, Obs())
+        act = finder.update(0.05, Obs(stall=1))
+        self.assertEqual((act.state, act.left, act.right), ("unstick", -400, -400))
+        self.assertEqual(finder.update(0.7, Obs()).state, "turn")
 
     def test_long_run_stays_in_room(self):
         for scenario in (*SCENARIOS, "mix"):

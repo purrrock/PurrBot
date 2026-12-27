@@ -2,7 +2,7 @@
 import math
 import random
 
-from cat_ai import Action
+from cat_ai import UNSTICK_S, Action, Stall
 
 GIVE_UP_S = 180.0
 STEPS = 8           # поворотов на месте до переезда
@@ -30,6 +30,7 @@ class FindCat:
         self.cat = None
         self.yaw = None                 # курс на прошлом тике
         self.left_to_turn = None        # рад; None - поворот по времени
+        self.stall = Stall()
 
     def enter(self, state, now, length=0.0):
         self.state, self.since, self.length = state, now, length
@@ -70,10 +71,18 @@ class FindCat:
         over = (now - self.since >= self.length
                 or (self.left_to_turn is not None and self.left_to_turn <= 0))
 
+        stall = self.stall.check(now, obs.stall)
+
         if self.state in ("found", "failed"):
             pass
-        elif now - self.start > GIVE_UP_S:
+        elif now - self.start > GIVE_UP_S or stall == "stuck":
             self.enter("failed", now)
+        elif stall == "back":
+            self.enter("unstick", now, UNSTICK_S)
+        elif self.state == "unstick" and not obs.bumper:
+            if over:
+                self.side = self.rng.choice((-1, 1))
+                self.turn(now, 0.8, BUMP_DEG, obs.yaw)
         elif seen:
             # Один короткий кадр может быть ошибкой.
             sure = self.hits >= 2 or self.last - self.first >= SURE_S
@@ -110,4 +119,7 @@ class FindCat:
             act.left, act.right = -TURN * self.side, TURN * self.side
         elif self.state == "drive":
             act.left = act.right = FWD
+        elif self.state == "unstick":
+            act.left, act.right = self.stall.back
+        self.stall.remember(act.left, act.right)
         return act

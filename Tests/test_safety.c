@@ -251,8 +251,10 @@ int main(void)
     run(1);
     stalled = false;
     assert(!safety_moving() && left == 0 && right == 0);
+    assert(safety_stalled());
     assert(!safety_drive(SRC_BRAIN, 400, 300) && !safety_moving());
     assert(safety_drive(SRC_BRAIN, -400, -400));
+    assert(!safety_stalled());
     safety_stop("test");
     assert(safety_drive(SRC_BRAIN, 500, 500));
     stalled = true;

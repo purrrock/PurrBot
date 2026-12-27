@@ -20,6 +20,7 @@ class Obs:
     quiet: bool = False       # тихие часы
     ir: int = 0               # биты: 1 левый, 2 центр, 4 правый
     yaw: float | None = None  # курс с IMU, рад, + влево; None: датчика нет
+    stall: int = 0            # STM32: заклинило колесо
 
 
 @dataclass
@@ -29,6 +30,39 @@ class Action:
     squeak: bool = False
     tail: int = 0             # как в кадре W: 0 стоп, 1 виляние, 2 рывки
     state: str = "sleep"
+
+
+UNSTICK_S = 0.5      # отъезд после заклинивания
+STUCK_WINDOW_S = 20.0
+STUCK_COUNT = 3      # столько заклиниваний за окно: застряли, моторы не мучаем
+
+
+class Stall:
+    """Фронт флага stall и счётчик частых заклиниваний."""
+
+    def __init__(self):
+        self.was = 0
+        self.times = []
+        self.wheels = (0, 0)  # последняя ненулевая команда
+        self.back = (0, 0)
+
+    def check(self, now, stall):
+        """None, "back" (отъехать: self.back) или "stuck"."""
+        new, self.was = stall and not self.was, stall
+        if not new:
+            return None
+        self.times = [t for t in self.times if now - t < STUCK_WINDOW_S] + [now]
+        if len(self.times) >= STUCK_COUNT:
+            self.times = []
+            return "stuck"
+        # Ехали назад - вперёд; вперёд или крутились на месте - назад.
+        speed = 400 if sum(self.wheels) < 0 else -400
+        self.back = (speed, speed)
+        return "back"
+
+    def remember(self, left, right):
+        if left or right:
+            self.wheels = (left, right)
 
 
 SCENARIOS = ("mouse", "ambush", "curious")
@@ -65,6 +99,7 @@ class CatAI:
         self.still_from = 0.0     # с какого времени стоим
         self.turn = 1             # куда отворачивать: 1 влево, -1 вправо
         self.squeak = False
+        self.stall = Stall()
 
     def enter(self, state, now, duration=0.0):
         rounds = ("look", "search")
@@ -130,6 +165,7 @@ class CatAI:
         visible = obs.cat is not None
         self.squeak = False
         action = Action()
+        stall = self.stall.check(now, obs.stall)
 
         if obs.quiet:
             if self.state != "sleep":
@@ -138,6 +174,12 @@ class CatAI:
             self.turn = 1 if obs.bumper & 2 else -1
             if self.state != "sleep":
                 self.enter("escape", now, 1.5)
+        elif stall == "stuck" and self.state != "sleep":
+            self.awake_at = now + 60.0
+            self.enter("sleep", now)
+        elif stall == "back" and self.state != "sleep":
+            self.turn = self.rng.choice((-1, 1))
+            self.enter("unstick", now, UNSTICK_S)
         elif obs.ir and self.state == "dash":
             # STM32 не пустит вперёд: отворачиваем от препятствия.
             self.turn = -1 if obs.ir & 1 else 1 if obs.ir & 4 else self.turn
@@ -158,6 +200,9 @@ class CatAI:
             tired = now - self.play_from > cfg.max_play
             self.awake_at = now + (cfg.rest if tired else 30.0)
             self.enter("sleep", now)
+        elif self.state == "unstick":
+            if now >= self.until:
+                self.enter("escape", now, 0.8)
         elif self.state == "turn":
             if now >= self.until:
                 self.enter("dash", now, self.rng.uniform(0.6, 1.2))
@@ -228,6 +273,7 @@ class CatAI:
         action.left, action.right = self._wheels(now, obs)
         if action.left or action.right:
             self.still_from = now
+        self.stall.remember(action.left, action.right)
         action.squeak, action.state = self.squeak, self.state
         action.tail = {"tease": 1, "caught": 1, "lurk": 2}.get(self.state, 0)
         return action
@@ -242,6 +288,8 @@ class CatAI:
             peek = (not obs.quiet and now >= self.awake_at
                     and (now - self.since) % 60.0 > 59.0)
             return (-300, 300) if peek else (0, 0)
+        if self.state == "unstick":
+            return self.stall.back
         if self.state == "hide":
             return self.steps[0][:2]
         if self.state == "back":

@@ -77,6 +77,24 @@ class LinkTest(unittest.TestCase):
         page(500)
         self.assertEqual(self.robot.wheels, (500, 500))
 
+    def test_stall_blocks_same_direction(self):
+        self.run_ms(300)
+        self.brain.command("w 10", self.ms / 1000)
+        self.run_ms(300)
+        self.robot.command("st", self.ms)
+        self.run_ms(300)
+        self.assertEqual(self.robot.wheels, (0, 0))
+        self.assertEqual(self.brain.telemetry.stall, 1)
+        self.brain.command("s 1", self.ms / 1000)
+        self.run_ms(300)
+        self.assertEqual(self.robot.wheels, (-400, -400))
+        self.assertEqual(self.brain.telemetry.stall, 0)
+
+    def test_longest_telemetry_fits_frame(self):
+        body = "255,T,3,1,65535,4294967295,4294967295,O,1,1,7,3,-17999,1,1"
+        self.assertEqual(list(proto.Parser().feed(proto.frame(body))), [body])
+        self.assertLessEqual(len(proto.frame(body)), proto.MAX_FRAME)
+
     def test_drive_and_auto_stop(self):
         self.run_ms(300)
         self.brain.command("w 1", self.ms / 1000)

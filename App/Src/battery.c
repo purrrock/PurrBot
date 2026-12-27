@@ -23,8 +23,9 @@ uint16_t battery_mv_from_raw(uint16_t raw)
     if (raw > BATTERY_ADC_MAX) {
         raw = BATTERY_ADC_MAX;
     }
-    value = (uint32_t)raw * BATTERY_VREF_MV * top * BATTERY_CAL_NUM
-            / (BATTERY_ADC_MAX * BATTERY_R_BOT_KOHM * BATTERY_CAL_DEN);
+    /* 64 бита: в CAL_NUM/DEN подставляют милливольты, в 32 бита не влезает. */
+    value = (uint32_t)((uint64_t)raw * BATTERY_VREF_MV * top * BATTERY_CAL_NUM
+            / ((uint64_t)BATTERY_ADC_MAX * BATTERY_R_BOT_KOHM * BATTERY_CAL_DEN));
     return value > 65535u ? 65535u : (uint16_t)value;
 }
 

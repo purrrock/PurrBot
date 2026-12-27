@@ -180,7 +180,7 @@ static void send_telemetry(void)
     if (imu_calibrated()) {
         snprintf(yaw, sizeof yaw, "%ld", (long)imu_heading_cdeg());
     }
-    snprintf(body, sizeof body, "%u,T,%u,%u,%u,%lu,%lu,%c,%u,%u,%u,%u,%s,%u",
+    snprintf(body, sizeof body, "%u,T,%u,%u,%u,%lu,%lu,%c,%u,%u,%u,%u,%s,%u,%u",
              (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u,
              (unsigned)battery_mv(),
              (unsigned long)encoders_count(ENC_LEFT),
@@ -188,7 +188,7 @@ static void send_telemetry(void)
              source,
              battery_off_request() ? 1u : 0u,
              inputs_active(IN_PIR) ? 1u : 0u, ir, (unsigned)imu_posture(), yaw,
-             safety_brain_held() ? 1u : 0u);
+             safety_brain_held() ? 1u : 0u, safety_stalled() ? 1u : 0u);
     size_t len = proto_frame(tx, sizeof tx, body);
     if (len > 0) {
         (void)HAL_UART_Transmit_IT(&huart1, (uint8_t *)tx, (uint16_t)len);

@@ -17,8 +17,13 @@ up flip   - подняли, перевернули: да / нет
 f         - авария драйвера (nFAULT)
 hold      - пробел в терминале: стоп и блокировка мозга / снять
 low       - разряд батареи (off_req)
+st        - заклинило колесо
 i         - состояние
 reset     - перезагрузить STM32"""
+
+
+def signs(wheels):
+    return tuple((v > 0) - (v < 0) for v in wheels)
 
 
 class BrainGuard:
@@ -87,6 +92,8 @@ class Robot:
         self.seq = 0
         self.posture = 0  # как imu_posture_t
         self.held = 0     # пробел в терминале
+        self.stall = 0
+        self.stall_block = None  # (знаки команды, время)
         self.yaw = 0      # сотые градуса; None - нет IMU
         self.shown = "boot"
 
@@ -100,6 +107,15 @@ class Robot:
             self.log(f"моторы L={wheels[0]} R={wheels[1]} ({source})")
         self.source, self.wheels, self.last_command = source, wheels, now
         self.fault = 0
+
+    def stalled(self, now):
+        """Заклинивание: стоп, а при езде мозга ещё и пауза, как в safety.c."""
+        if not self.source:
+            return
+        if self.source == "O":
+            self.stall_block = (signs(self.wheels), now)
+            self.stall = 1
+        self.stop("заклинило")
 
     def _wag(self, mode):
         if mode != self.tail:
@@ -139,6 +155,9 @@ class Robot:
                 if self.source == "O":
                     self.stop("M,0,0")
             elif not self.bump and self.source in (None, "O"):
+                if self.stall and signs(values) == self.stall_block[0]:
+                    return
+                self.stall = 0
                 self._drive("O", tuple(values), now)
 
     def command(self, name, now):
@@ -176,6 +195,8 @@ class Robot:
         elif name == "low":
             self.off_req = 1
             self.vbat = 6200
+        elif name == "st":
+            self.stalled(now)
         elif name == "i":
             state = self.guard.state if self.guard else "выкл."
             self.log(f"мозг: {state}, моторы {self.wheels}, хвост {self.tail}")
@@ -183,6 +204,8 @@ class Robot:
             self.log(HELP)
 
     def update(self, now):
+        if self.stall and now - self.stall_block[1] >= 5000:
+            self.stall = 0
         if self.source and self.ir and sum(self.wheels) > 0:
             self.stop("препятствие")
         if self.bump:
@@ -223,7 +246,7 @@ class Robot:
         body = (f"{self.seq},T,{bumpers},{self.fault},{self.vbat},"
                 f"{self.enc[0]},{self.enc[1]},"
                 f"{source},{self.off_req},{self.pir},{self.ir},"
-                f"{self.posture},{'-' if self.yaw is None else self.yaw},{self.held}")
+                f"{self.posture},{'-' if self.yaw is None else self.yaw},{self.held},{self.stall}")
         self.seq = (self.seq + 1) % 256
         return proto.frame(body)
 

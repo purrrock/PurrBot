@@ -47,7 +47,7 @@ def describe(body):
         text = f"Sound: {SOUNDS[f[0]]}"
     elif kind == "W" and len(f) == 1 and f[0] in TAIL:
         text = f"Tail: {TAIL[f[0]]}"
-    elif kind == "T" and len(f) in (7, 9, 10, 11, 12):
+    elif kind == "T" and len(f) in (7, 9, 10, 11, 12, 13):
         bumpers, fault, vbat, encl, encr, source, off_req = f[:7]
         text = (f"Bumpers: {BUMPERS[int(bumpers)]}; drive: {SOURCES[source]}; "
                 f"driver fault: {'YES' if fault == '1' else 'no'}; "
@@ -62,6 +62,8 @@ def describe(body):
             text += f"; imu={POSTURE.get(post, post)} yaw={f[10]}"
         if len(f) >= 12:
             text += f"; held={f[11]}"
+        if len(f) >= 13:
+            text += f"; stall={f[12]}"
     else:
         raise ValueError(kind)
     return f"#{int(seq)} {text}"

@@ -26,7 +26,7 @@ STATES = {"sleep": "жду, пока кот шевельнётся", "look": "и
           "tease": "дразню", "twitch": "дёргаюсь", "dash": "удираю",
           "escape": "обхожу препятствие", "caught": "поймали!",
           "hide": "прячусь", "lurk": "сижу в засаде", "gaze": "смотрю на кота",
-          "back": "отъезжаю", "wait": "жду"}
+          "back": "отъезжаю", "wait": "жду", "unstick": "выбираюсь"}
 import proto
 import web
 
@@ -131,7 +131,7 @@ class Brain:
         fresh = self.cat and now - self.cat[0] < CAT_FRESH_S
         act = self.finder.update(now, Obs(cat=self.cat[1] if fresh else None,
                                           bumper=t.bumpers or (self.hit or 3 if t.source == "B" else 0),
-                                          pir=t.pir or 0, ir=t.ir,
+                                          pir=t.pir or 0, ir=t.ir, stall=t.stall,
                                           yaw=None if t.yaw is None
                                           else math.radians(t.yaw / 100)))
         self.move = (act.left, act.right, now + 0.2)
@@ -181,11 +181,11 @@ class Brain:
             self.log("связь с STM32 есть")
         old = self.telemetry
         key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir, x.ir,
-                         x.posture, x.held)
+                         x.posture, x.held, x.stall)
         if old is None or key(old) != key(t):
             self.log(f"бампер={t.bumpers} авария={t.fault} "
                      f"управляет={t.source} off_req={t.off_req} pir={t.pir} ик={t.ir} "
-                     f"положение={t.posture} стоп_из_терминала={t.held}")
+                     f"положение={t.posture} стоп_из_терминала={t.held} заклинило={t.stall}")
         self.telemetry = t
         # Отъехав, STM32 бампер уже не держит, а source ещё "B".
         if t.bumpers:
