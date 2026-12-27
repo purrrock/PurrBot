@@ -59,6 +59,10 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define ONBOARD_LED_Pin GPIO_PIN_13
 #define ONBOARD_LED_GPIO_Port GPIOC
+#define TOF_XSHUT_L_Pin GPIO_PIN_14
+#define TOF_XSHUT_L_GPIO_Port GPIOC
+#define TOF_XSHUT_R_Pin GPIO_PIN_15
+#define TOF_XSHUT_R_GPIO_Port GPIOC
 #define L_WHEEL_SPD_Pin GPIO_PIN_0
 #define L_WHEEL_SPD_GPIO_Port GPIOA
 #define L_WHEEL_SPD_EXTI_IRQn EXTI0_IRQn
