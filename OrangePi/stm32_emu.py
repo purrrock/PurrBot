@@ -16,7 +16,7 @@ pir       - движение у датчика PIR: есть / нет
 up flip   - подняли, перевернули: да / нет
 f         - авария драйвера (nFAULT)
 hold      - пробел в терминале: стоп и блокировка мозга / снять
-low       - разряд батареи (off_req; в прошивке пока не реализовано)
+low       - разряд батареи (off_req)
 i         - состояние
 reset     - перезагрузить STM32"""
 
@@ -82,6 +82,8 @@ class Robot:
         self.tail = proto.TAIL_STILL
         self.tail_command = 0
         self.fault = self.off_req = self.pir = self.ir = 0
+        self.vbat = 7400
+        self.enc = [0, 0]
         self.seq = 0
         self.posture = 0  # как imu_posture_t
         self.held = 0     # пробел в терминале
@@ -173,6 +175,7 @@ class Robot:
             self.log(f"блокировка мозга={self.held}")
         elif name == "low":
             self.off_req = 1
+            self.vbat = 6200
         elif name == "i":
             state = self.guard.state if self.guard else "выкл."
             self.log(f"мозг: {state}, моторы {self.wheels}, хвост {self.tail}")
@@ -195,6 +198,9 @@ class Robot:
             self.stop("нет M 500 мс")
         if self.source == "R" and now - self.last_command >= 5000:
             self.stop("предел пульта")
+        if any(self.wheels):
+            self.enc[0] += abs(self.wheels[0]) // 200
+            self.enc[1] += abs(self.wheels[1]) // 200
         if self.tail and now - self.tail_command >= 500:
             self._wag(proto.TAIL_STILL)
         if self.guard:
@@ -214,7 +220,8 @@ class Robot:
     def telemetry(self):
         bumpers = self.bump[1] if self.bump and not self.source else 0
         source = "B" if self.bump else self.source or "-"
-        body = (f"{self.seq},T,{bumpers},{self.fault},0,0,0,"
+        body = (f"{self.seq},T,{bumpers},{self.fault},{self.vbat},"
+                f"{self.enc[0]},{self.enc[1]},"
                 f"{source},{self.off_req},{self.pir},{self.ir},"
                 f"{self.posture},{'-' if self.yaw is None else self.yaw},{self.held}")
         self.seq = (self.seq + 1) % 256

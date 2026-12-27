@@ -5,7 +5,9 @@
 #include <assert.h>
 #include <stdio.h>
 
+#include "battery.h"
 #include "buzzer.h"
+#include "encoders.h"
 #include "inputs.h"
 #include "log.h"
 #include "main.h"
@@ -29,6 +31,10 @@ void motors_set_limit(int percent) { limit = percent; }
 int motors_limit(void) { return limit; }
 void buzzer_play(sound_t sound) { (void)sound; }
 void log_printf(const char *fmt, ...) { (void)fmt; }
+static bool stalled;
+static battery_level_t battery = BATT_OK;
+bool encoders_stalled(uint32_t now_ms) { (void)now_ms; return stalled; }
+battery_level_t battery_level(void) { return battery; }
 
 static void run(uint32_t ms)
 {
@@ -238,6 +244,32 @@ int main(void)
     safety_stop("test");
     assert(safety_drive(SRC_BRAIN, 300, 300));
     safety_stop("test");
+
+    /* Заклинивание: ту же команду "мозга" держим, другое направление можно. */
+    assert(safety_drive(SRC_BRAIN, 500, 500));
+    stalled = true;
+    run(1);
+    stalled = false;
+    assert(!safety_moving() && left == 0 && right == 0);
+    assert(!safety_drive(SRC_BRAIN, 400, 300) && !safety_moving());
+    assert(safety_drive(SRC_BRAIN, -400, -400));
+    safety_stop("test");
+    assert(safety_drive(SRC_BRAIN, 500, 500));
+    stalled = true;
+    run(1);
+    stalled = false;
+    run(4998);
+    assert(!safety_drive(SRC_BRAIN, 500, 500));
+    run(10);
+    assert(safety_drive(SRC_BRAIN, 500, 500));
+    safety_stop("test");
+
+    /* Севшая батарея: никто не едет, бампер отъезд не запускает. */
+    battery = BATT_LOW;
+    assert(!safety_drive(SRC_TERMINAL, 100, 100));
+    safety_update(IN_BIT(IN_BUMP_LEFT));
+    assert(!safety_reacting() && !safety_moving());
+    battery = BATT_OK;
 
     test_tail();
     test_lifted();

@@ -4,8 +4,10 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "battery.h"
 #include "buzzer.h"
 #include "clock_fallback.h"
+#include "encoders.h"
 #include "imu.h"
 #include "inputs.h"
 #include "iwdg.h"
@@ -260,14 +262,12 @@ void app_init(void)
     bool wdg_reset = __HAL_RCC_GET_FLAG(RCC_FLAG_IWDGRST);
     __HAL_RCC_CLEAR_RESET_FLAGS();
 
-    /* Модуля encoders ещё нет: дребезг датчиков колёс не должен грузить МК. */
-    HAL_NVIC_DisableIRQ(EXTI0_IRQn);
-    HAL_NVIC_DisableIRQ(EXTI9_5_IRQn);
-
     /* TIM1 и TIM2 считают с шагом 1 мкс и на 72, и на 64 МГц (HSI). */
     set_tick_1us(&htim1);
     set_tick_1us(&htim2);
 
+    encoders_init(); /* EXTI колёс, приоритет ниже UART */
+    battery_init();
     motors_init();
     buzzer_init();
     tail_init();
@@ -296,6 +296,20 @@ void app_loop(void)
     }
 
     update_imu(); /* раньше команд движения этого прохода */
+    encoders_update(now);
+    battery_poll(now);
+    {
+        static battery_level_t batt_shown = BATT_UNKNOWN;
+        battery_level_t batt = battery_level();
+        if (batt != batt_shown) {
+            if (batt == BATT_WARN) {
+                buzzer_play(SOUND_SURPRISED);
+            } else if (batt == BATT_LOW) {
+                buzzer_play(SOUND_SCARED);
+            }
+            batt_shown = batt;
+        }
+    }
     safety_update(pressed);
     update_remote();
     link_update();

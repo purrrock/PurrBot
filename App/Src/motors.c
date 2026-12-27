@@ -1,5 +1,6 @@
 #include "motors.h"
 
+#include "encoders.h"
 #include "main.h"
 #include "tim.h"
 
@@ -60,6 +61,7 @@ void motors_set(int16_t left, int16_t right)
     set_channel(TIM_CHANNEL_1, TIM_CHANNEL_2, left);
     set_channel(TIM_CHANNEL_3, TIM_CHANNEL_4, right);
     HAL_GPIO_WritePin(MOTORS_EEP_GPIO_Port, MOTORS_EEP_Pin, GPIO_PIN_SET);
+    encoders_set_command(left, right, HAL_GetTick());
 }
 
 void motors_stop(void)
@@ -67,6 +69,7 @@ void motors_stop(void)
     HAL_GPIO_WritePin(MOTORS_EEP_GPIO_Port, MOTORS_EEP_Pin, GPIO_PIN_RESET);
     set_channel(TIM_CHANNEL_1, TIM_CHANNEL_2, 0);
     set_channel(TIM_CHANNEL_3, TIM_CHANNEL_4, 0);
+    encoders_set_command(0, 0, HAL_GetTick());
 }
 
 bool motors_fault(void)

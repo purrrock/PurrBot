@@ -46,9 +46,11 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     App/Src/app.c
+    App/Src/battery.c
     App/Src/brain.c
     App/Src/buzzer.c
     App/Src/clock_fallback.c
+    App/Src/encoders.c
     App/Src/imu.c
     App/Src/inputs.c
     App/Src/link.c

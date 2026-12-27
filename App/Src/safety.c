@@ -1,7 +1,9 @@
 /* Арбитраж управления моторами: приоритеты, бампер, аварии, таймауты. */
 #include "safety.h"
 
+#include "battery.h"
 #include "buzzer.h"
+#include "encoders.h"
 #include "inputs.h"
 #include "log.h"
 #include "main.h"
@@ -18,6 +20,11 @@
 /* Orange Pi повторяет команду M каждые 20-50 мс. */
 #define BRAIN_TIMEOUT_MS    500u
 #define SPEED_MIN           100
+/*
+ * «Мозг» повторяет M каждые 20-50 мс. Без паузы после заклинивания моторы
+ * сразу стартуют снова и почти всё время стоят под током.
+ */
+#define STALL_RETRY_MS      5000u
 /* Реакция на удар: замереть, отъехать, отвернуть. */
 #define BUMP_PAUSE_MS       200u
 #define BUMP_BACK_MS        500u
@@ -35,6 +42,9 @@ static bool fault_seen; /* усыплённый драйвер nFAULT не по�
 static bool remote_locked = true;
 static bool lifted;
 static bool brain_held; /* пробел в терминале */
+static bool stall_block;
+static int stall_left, stall_right; /* знаки команды, на которой заклинило */
+static uint32_t stall_time;
 static enum { BUMP_IDLE, BUMP_PAUSE, BUMP_BACK, BUMP_TURN } bump_phase;
 static uint32_t bump_start;
 static bool bump_left, bump_right;
@@ -52,6 +62,18 @@ static void apply(void)
 {
     motors_set(duty(cur_left), duty(cur_right));
     log_printf("drive L=%d R=%d\r\n", duty(cur_left), duty(cur_right));
+}
+
+static int sign(int v)
+{
+    return (v > 0) - (v < 0);
+}
+
+/* Та же по направлению команда, что недавно привела к заклиниванию. */
+static bool stall_repeat(int left, int right)
+{
+    return stall_block && sign(left) == stall_left && sign(right) == stall_right
+           && HAL_GetTick() - stall_time < STALL_RETRY_MS;
 }
 
 static void start(source_t src, int left, int right)
@@ -118,12 +140,17 @@ bool safety_drive(source_t src, int left, int right)
         return false;
     }
 
-    if (lifted) {
+    if (battery_level() == BATT_LOW) {
+        if (!quiet) log_printf("blocked: low battery\r\n");
+        if (driving) safety_stop("low battery");
+    } else if (lifted) {
         if (!quiet) log_printf("blocked: lifted\r\n");
     } else if (bump_phase != BUMP_IDLE) {
         if (!quiet) log_printf("busy: bump reaction\r\n");
     } else if (driving && src < source) {
         if (!quiet) log_printf("busy: higher priority\r\n");
+    } else if (src == SRC_BRAIN && stall_repeat(left, right)) {
+        /* Молча ждём: «мозг» может сразу поехать в другую сторону. */
     } else if (left + right > 0
                && (inputs_active(IN_BUMP_LEFT) || inputs_active(IN_BUMP_RIGHT))) {
         /* Уже едущее вперёд останавливает safety_update() по фронту бампера. */
@@ -135,6 +162,9 @@ bool safety_drive(source_t src, int left, int right)
         if (!quiet) log_printf("blocked: obstacle ahead\r\n");
         if (driving) safety_stop("blocked");
     } else {
+        if (src == SRC_BRAIN) {
+            stall_block = false;
+        }
         start(src, left, right);
         return true;
     }
@@ -219,7 +249,7 @@ void safety_update(uint32_t pressed)
     uint32_t now = HAL_GetTick();
 
     /* В руках бампер не запускает отъезд. */
-    if (!lifted && (pressed & (IN_BIT(IN_BUMP_LEFT) | IN_BIT(IN_BUMP_RIGHT)))) {
+    if (!lifted && battery_level() != BATT_LOW && (pressed & (IN_BIT(IN_BUMP_LEFT) | IN_BIT(IN_BUMP_RIGHT)))) {
         bump_left = inputs_active(IN_BUMP_LEFT);
         bump_right = inputs_active(IN_BUMP_RIGHT);
         safety_stop("bumper");
@@ -241,6 +271,18 @@ void safety_update(uint32_t pressed)
 
     /* HAL_GetTick() заново: команда могла прийти уже после now. */
     uint32_t age = HAL_GetTick() - last_command;
+    if (driving && encoders_stalled(HAL_GetTick())) {
+        if (source == SRC_BRAIN) {
+            stall_block = true;
+            stall_left = sign(cur_left);
+            stall_right = sign(cur_right);
+            stall_time = HAL_GetTick();
+        }
+        safety_stop("stall");
+    }
+    if (driving && battery_level() == BATT_LOW) {
+        safety_stop("low battery");
+    }
     if (driving && source == SRC_TERMINAL && age >= TERMINAL_TIMEOUT_MS) {
         safety_stop("timeout");
     } else if (driving && source == SRC_REMOTE && age >= REMOTE_TIMEOUT_MS) {

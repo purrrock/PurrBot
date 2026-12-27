@@ -3,7 +3,9 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+#include "battery.h"
 #include "buzzer.h"
+#include "encoders.h"
 #include "imu.h"
 #include "inputs.h"
 #include "log.h"
@@ -174,13 +176,17 @@ static void send_telemetry(void)
     } else if (safety_moving() && safety_source() == SRC_REMOTE) {
         source = 'R';
     }
-    /* vbat и энкодеры пока не измеряются, off_req не выставляется. */
     char yaw[8] = "-"; /* нет датчика или ещё не откалиброван */
     if (imu_calibrated()) {
         snprintf(yaw, sizeof yaw, "%ld", (long)imu_heading_cdeg());
     }
-    snprintf(body, sizeof body, "%u,T,%u,%u,0,0,0,%c,0,%u,%u,%u,%s,%u",
-             (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u, source,
+    snprintf(body, sizeof body, "%u,T,%u,%u,%u,%lu,%lu,%c,%u,%u,%u,%u,%s,%u",
+             (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u,
+             (unsigned)battery_mv(),
+             (unsigned long)encoders_count(ENC_LEFT),
+             (unsigned long)encoders_count(ENC_RIGHT),
+             source,
+             battery_off_request() ? 1u : 0u,
              inputs_active(IN_PIR) ? 1u : 0u, ir, (unsigned)imu_posture(), yaw,
              safety_brain_held() ? 1u : 0u);
     size_t len = proto_frame(tx, sizeof tx, body);
