@@ -68,6 +68,7 @@ class Brain:
         self.tail = None  # (режим, до какого времени)
         self.next_beat = self.next_motors = self.next_tail = 0.0
         self.telemetry = None
+        self.hit = 0  # сторона последнего удара, пока идёт реакция STM32
         self.last_rx = None
         self.linked = False
         self.finder = None  # режим "Найди кота"
@@ -129,7 +130,7 @@ class Brain:
             return
         fresh = self.cat and now - self.cat[0] < CAT_FRESH_S
         act = self.finder.update(now, Obs(cat=self.cat[1] if fresh else None,
-                                          bumper=t.bumpers or (3 if t.source == "B" else 0),
+                                          bumper=t.bumpers or (self.hit or 3 if t.source == "B" else 0),
                                           pir=t.pir or 0, ir=t.ir,
                                           yaw=None if t.yaw is None
                                           else math.radians(t.yaw / 100)))
@@ -186,6 +187,11 @@ class Brain:
                      f"управляет={t.source} off_req={t.off_req} pir={t.pir} ик={t.ir} "
                      f"положение={t.posture}")
         self.telemetry = t
+        # Отъехав, STM32 бампер уже не держит, а source ещё "B".
+        if t.bumpers:
+            self.hit = t.bumpers
+        elif t.source != "B":
+            self.hit = 0
 
     def tick(self, now):
         """Вызывается из главного цикла: завис цикл - пропал и пульс."""

@@ -74,6 +74,16 @@ class FindTest(unittest.TestCase):
         self.assertEqual(ai.update(LOOK_S + 0.1, Obs()).state, "turn")
         self.assertEqual(ai.update(LOOK_S + 0.1 + TURN_S + 0.01, Obs()).state, "look")
 
+    def test_bumper_side_kept_during_reaction(self):
+        # STM32 отъезжает: бампер уже отпущен, а source ещё "B".
+        for hit, side in ((1, -1), (2, 1)):
+            brain = Brain(lambda data: None, log=lambda *a: None)
+            brain.finder = FindCat()
+            for now, bumpers in ((0.0, hit), (0.3, 0)):
+                brain.receive(f"0,T,{bumpers},0,0,0,0,B,0,0,0,0,-", now)
+                brain._find(now)
+            self.assertEqual(brain.finder.side, side)
+
     def test_pir_wakes_play(self):
         brain = Brain(lambda b: None, log=lambda s: None)
         brain.finder = Play()
