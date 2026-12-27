@@ -50,6 +50,30 @@ python brain.py --web 8080
 
 Тесты: `python -m unittest`.
 
+## Автозапуск на Orange Pi
+
+```
+git clone https://github.com/purrrock/PurrBot && cd PurrBot/OrangePi
+sudo sh deploy/install.sh
+sudo nano /etc/default/purrbot     # порт, камера, угол обзора
+sudo systemctl restart purrbot
+journalctl -u purrbot -f
+```
+
+Ставить и обновлять с прошивкой **без** `PURRBOT_BRAIN_GUARD`: установка долгая.
+Служба перезапускается при падении и при зависании главного цикла (10 с),
+аппаратный watchdog перезагружает зависшую Linux. По `off_req` плата выключается.
+На самой Orange Pi пока не проверено. Проверить после установки:
+
+- [ ] после включения страница открывается без входа по SSH;
+- [ ] `sudo systemctl kill -s STOP purrbot`: моторы встают, через 10 с служба запускается заново;
+- [ ] `sudo systemctl stop purrbot`: моторы встают;
+- [ ] `sudo poweroff`: STM32 получает `H,0` и не перезапускает плату;
+- [ ] `sudo reboot`: STM32 не снимает питание;
+- [ ] `ls /dev/watchdog` есть, в `journalctl -b` виден watchdog.
+
+Корень только для чтения этот скрипт не настраивает.
+
 ## Симулятор и "кошачий интеллект"
 
 `cat_ai.py` - поведение без ввода-вывода (тот же код пойдёт на Orange Pi), `sim.py` - комната, робот и модель кота. Реакция на бампер и таймауты берутся из `stm32_emu.py`. Зависимости не нужны (кроме tkinter из стандартной установки Python).

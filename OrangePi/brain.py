@@ -7,11 +7,15 @@
 """
 import argparse
 import math
+import signal
+import sys
+import threading
 import time
 
 import serial
 
 import console
+import service
 from cat_ai import Obs
 from find_cat import FindCat
 from play import Play
@@ -31,6 +35,9 @@ MOTORS_S = 0.05   # повтор M
 TAIL_S = 0.1      # повтор W
 LINK_LOST_S = 0.5
 MAX_DURATION_S = 10.0
+WATCHDOG_S = 1.0    # как часто сообщать systemd, что цикл жив
+CAMERA_RETRY_S = 10.0
+EXIT_OFF = 3        # см. RestartPreventExitStatus в purrbot.service
 # Один и тот же кадр дольше этого не кормим в поиск: иначе шум копится до
 # find_cat.SURE_S. Редкие кадры (раз в 1–3 с) стыкует find_cat.HOLD_S.
 CAT_FRESH_S = 0.5
@@ -244,6 +251,28 @@ class Brain:
         return None
 
 
+def open_camera(brain, source):
+    """В своём потоке: загрузка OpenCV и модели не должна задерживать пульс."""
+    while True:
+        try:
+            import vision  # OpenCV нужен только с камерой
+            brain.camera = vision.Camera(source)
+            brain.log("камера готова")
+            return
+        except ImportError as e:
+            brain.log(f"камера недоступна: {e}")
+            return
+        except (Exception, SystemExit) as e:  # нет модели, камера не открылась
+            brain.log(f"камера: {e}")
+        time.sleep(CAMERA_RETRY_S)
+
+
+def interrupt(signum, frame):
+    """systemctl stop: выйти так же, как по Ctrl+C, остановив моторы."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawTextHelpFormatter)
@@ -252,14 +281,18 @@ def main():
                     help="страница управления для телефона")
     ap.add_argument("--camera", metavar="N",
                     help="номер камеры или видеофайл для режима find")
+    ap.add_argument("--poweroff", action="store_true",
+                    help="по просьбе STM32 выключить компьютер (для службы)")
     args = ap.parse_args()
 
-    port = serial.serial_for_url(args.port, baudrate=115200, timeout=0.005)
+    signal.signal(signal.SIGTERM, interrupt)
+    port = serial.serial_for_url(args.port, baudrate=115200, timeout=0.005,
+                                 write_timeout=0.5)
     brain = Brain(port.write)
     parser = proto.Parser()
     if args.camera is not None:
-        import vision  # OpenCV нужен только с камерой
-        brain.camera = vision.Camera(args.camera)
+        threading.Thread(target=open_camera, args=(brain, args.camera),
+                         daemon=True).start()
     lines = console.start()
     print(HELP)
     server = None
@@ -268,6 +301,8 @@ def main():
         print(f"страница: http://{web.lan_address()}:{args.web}")
 
     off = False
+    ready = False
+    next_watchdog = 0.0
     try:
         while not off:
             data = port.read(256)
@@ -298,8 +333,16 @@ def main():
                 if server:
                     server.poll(brain, time.monotonic())
                 brain.tick(time.monotonic())
+                if not ready:
+                    ready = True
+                    service.notify("READY=1")
+                if time.monotonic() >= next_watchdog:
+                    next_watchdog = time.monotonic() + WATCHDOG_S
+                    service.notify("WATCHDOG=1")
     except KeyboardInterrupt:
-        pass
+        # выключают саму плату (не перезагрузка и не перезапуск службы)
+        if args.poweroff and service.powering_off():
+            off = True
     except serial.SerialException as e:
         raise SystemExit(f"порт потерян: {e}")  # systemd перезапустит
     finally:
@@ -307,11 +350,15 @@ def main():
             brain.send("M", 0, 0)
             brain.send("W", proto.TAIL_STILL)
             if off:
-                brain.send("H", 0)  # здесь позже будет shutdown Orange Pi
+                brain.send("H", 0)
             port.flush()
             port.close()
         except (serial.SerialException, OSError):
             pass
+    if off:
+        if args.poweroff:
+            service.poweroff()
+        sys.exit(EXIT_OFF)
 
 
 if __name__ == "__main__":

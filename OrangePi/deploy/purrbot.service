@@ -1,0 +1,25 @@
+[Unit]
+Description=PurrBot brain
+# network-online.target не ждём: пульс нужен STM32 сразу
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=purrbot
+SupplementaryGroups=dialout video
+EnvironmentFile=/etc/default/purrbot
+Environment=PYTHONUNBUFFERED=1
+# found.jpg пишется сюда (/var/lib/purrbot)
+StateDirectory=purrbot
+WorkingDirectory=/var/lib/purrbot
+ExecStart=/opt/purrbot/venv/bin/python /opt/purrbot/brain.py --poweroff $PURRBOT_ARGS
+Restart=always
+RestartSec=1
+# код 3: выключаемся по просьбе STM32, перезапускать не надо
+RestartPreventExitStatus=3
+# WATCHDOG=1 шлёт главный цикл: завис - systemd убьёт и запустит заново
+WatchdogSec=10
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target
