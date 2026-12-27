@@ -12,6 +12,7 @@
 #include "main.h"
 #include "proto.h"
 #include "safety.h"
+#include "tof.h"
 #include "tail.h"
 #include "usart.h"
 #ifdef PURRBOT_BRAIN_GUARD
@@ -163,7 +164,8 @@ static void send_telemetry(void)
                      | (inputs_active(IN_BUMP_RIGHT) ? 2u : 0u);
     unsigned ir = (inputs_active(IN_IR_LEFT) ? 1u : 0u)
                 | (inputs_active(IN_IR_CENTER) ? 2u : 0u)
-                | (inputs_active(IN_IR_RIGHT) ? 4u : 0u);
+                | (inputs_active(IN_IR_RIGHT) ? 4u : 0u)
+                | tof_obstacles(); /* те же биты: левый, центр, правый */
     char source = '-';
 
     if (huart1.gState != HAL_UART_STATE_READY) {

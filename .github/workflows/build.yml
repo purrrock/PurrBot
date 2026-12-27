@@ -25,6 +25,8 @@ jobs:
           ./test_battery
           gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_speed.c App/Src/speed.c -o test_speed
           ./test_speed
+          gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_tof.c App/Src/tof.c -o test_tof
+          ./test_tof
       - name: Build
         run: |
           for preset in Debug Release; do

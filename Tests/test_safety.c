@@ -15,6 +15,7 @@
 #include "safety.h"
 #include "tail.h"
 #include "tim.h"
+#include "tof.h"
 
 TIM_HandleTypeDef htim1;
 static uint32_t tick;
@@ -35,6 +36,10 @@ static bool stalled;
 static battery_level_t battery = BATT_OK;
 bool encoders_stalled(uint32_t now_ms) { (void)now_ms; return stalled; }
 battery_level_t battery_level(void) { return battery; }
+static unsigned tof_bits;
+static int tof_percent = 100;
+unsigned tof_obstacles(void) { return tof_bits; }
+int tof_speed_percent(void) { return tof_percent; }
 
 static void run(uint32_t ms)
 {
@@ -272,6 +277,27 @@ int main(void)
     safety_update(IN_BIT(IN_BUMP_LEFT));
     assert(!safety_reacting() && !safety_moving());
     battery = BATT_OK;
+
+    /* ToF: замедление только вперёд, близкое препятствие - стоп. */
+    assert(safety_drive(SRC_BRAIN, 500, 500) && left == 500);
+    tof_percent = 60;
+    run(1);
+    assert(left == 300 && right == 300);
+    tof_percent = 100;
+    run(1);
+    assert(left == 500);
+    tof_percent = 40;
+    assert(safety_drive(SRC_BRAIN, -500, -500) && left == -500);
+    safety_stop("test");
+    assert(safety_drive(SRC_BRAIN, 500, 500) && left == 200);
+    tof_bits = 2;
+    run(1);
+    assert(!safety_moving() && left == 0);
+    assert(!safety_drive(SRC_BRAIN, 500, 500));
+    assert(safety_drive(SRC_BRAIN, -400, 400));
+    safety_stop("test");
+    tof_bits = 0;
+    tof_percent = 100;
 
     test_tail();
     test_lifted();

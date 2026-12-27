@@ -19,6 +19,7 @@
 #include "safety.h"
 #include "tail.h"
 #include "tim.h"
+#include "tof.h"
 
 #define HEARTBEAT_MS       500u
 #define SPEED_STEP         100
@@ -119,6 +120,19 @@ static void print_imu(void)
                a / 100, a % 100, (int)imu_posture(), imu_calibrated() ? 1 : 0);
 }
 
+static void print_tof(void)
+{
+    static const char *const names[] = {"L", "C", "R"};
+
+    for (int i = 0; i < TOF_COUNT; i++) {
+        if (!tof_present((tof_id_t)i)) {
+            log_printf("tof %s: absent\r\n", names[i]);
+        } else {
+            log_printf("tof %s: %d mm\r\n", names[i], tof_mm((tof_id_t)i));
+        }
+    }
+}
+
 /*
  * Движение кота (или человека) рядом. На ходу датчик видит движение самого
  * робота, поэтому реагируем только когда стоим.
@@ -203,7 +217,7 @@ static void handle_command(int c)
     /* Эхо распознанной команды. */
     if (c == ' ') {
         log_printf("space Ok\r\n");
-    } else if (c != '\0' && strchr("wsadqe+-vpm1234izc", c) != NULL) {
+    } else if (c != '\0' && strchr("wsadqe+-vpm1234izct", c) != NULL) {
         log_printf("%c Ok\r\n", c);
     }
 
@@ -231,6 +245,7 @@ static void handle_command(int c)
         log_printf("auto squeak %s\r\n", auto_squeak ? "on" : "off");
         break;
     case 'i': print_imu(); break;
+    case 't': print_tof(); break;
     case 'c':
         log_printf("speed loop %s\r\n", motors_toggle_closed_loop() ? "on" : "off");
         break;
@@ -242,7 +257,7 @@ static void handle_command(int c)
         log_printf("unknown command\r\n"
                    "w/s a/d q/e - move, space - stop, +/- - speed, "
                    "v - duty limit, p 1-4 - sounds, m - auto squeak, "
-                   "i - imu, z - zero yaw, c - speed loop\r\n");
+                   "i - imu, z - zero yaw, c - speed loop, t - tof\r\n");
         break;
     }
 }
@@ -281,6 +296,7 @@ void app_init(void)
     if (clock_hse_failed()) {
         log_printf("HSE failed, running on HSI 64 MHz\r\n");
     }
+    tof_init(HAL_GetTick());
     imu_start();
     if (!imu_present) {
         log_printf("imu: not found\r\n");
@@ -299,6 +315,7 @@ void app_loop(void)
     }
 
     update_imu(); /* раньше команд движения этого прохода */
+    tof_update(now, !safety_moving()); /* настройка датчика блокирует цикл */
     encoders_update(now);
     motors_update(now);
     battery_poll(now);

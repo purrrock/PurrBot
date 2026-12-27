@@ -8,6 +8,7 @@
 #include "log.h"
 #include "main.h"
 #include "motors.h"
+#include "tof.h"
 
 /* Терминал: без новых команд моторы останавливаются. */
 #define TERMINAL_TIMEOUT_MS 1000u
@@ -38,6 +39,7 @@ static source_t source;
 static int cur_left, cur_right; /* проценты от speed; SRC_BRAIN: -1000..1000 */
 static uint32_t last_command;
 static uint32_t last_stop;
+static int applied_percent = 100; /* замедление по ToF, уже поданное на моторы */
 static bool fault_seen; /* усыплённый драйвер nFAULT не показывает */
 static bool remote_locked = true;
 static bool lifted;
@@ -58,9 +60,22 @@ static int16_t duty(int percent)
     return (int16_t)v;
 }
 
+/* Замедляется только движение вперёд. */
+static int approach_percent(void)
+{
+    return cur_left + cur_right > 0 ? tof_speed_percent() : 100;
+}
+
+static void set_motors(void)
+{
+    applied_percent = approach_percent();
+    motors_set((int16_t)(duty(cur_left) * applied_percent / 100),
+               (int16_t)(duty(cur_right) * applied_percent / 100));
+}
+
 static void apply(void)
 {
-    motors_set(duty(cur_left), duty(cur_right));
+    set_motors();
     log_printf("drive L=%d R=%d\r\n", duty(cur_left), duty(cur_right));
 }
 
@@ -123,7 +138,7 @@ bool safety_lifted(void)
 static bool obstacle(void)
 {
     return inputs_active(IN_IR_LEFT) || inputs_active(IN_IR_CENTER)
-           || inputs_active(IN_IR_RIGHT);
+           || inputs_active(IN_IR_RIGHT) || tof_obstacles() != 0u;
 }
 
 bool safety_drive(source_t src, int left, int right)
@@ -262,6 +277,9 @@ void safety_update(uint32_t pressed)
 
     if (driving && cur_left + cur_right > 0 && obstacle()) {
         safety_stop("obstacle");
+    }
+    if (driving && approach_percent() != applied_percent) {
+        set_motors();
     }
 
     if (driving && motors_fault()) {
