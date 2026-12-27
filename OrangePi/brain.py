@@ -181,11 +181,11 @@ class Brain:
             self.log("связь с STM32 есть")
         old = self.telemetry
         key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir, x.ir,
-                         x.posture)
+                         x.posture, x.held)
         if old is None or key(old) != key(t):
             self.log(f"бампер={t.bumpers} авария={t.fault} "
                      f"управляет={t.source} off_req={t.off_req} pir={t.pir} ик={t.ir} "
-                     f"положение={t.posture}")
+                     f"положение={t.posture} стоп_из_терминала={t.held}")
         self.telemetry = t
         # Отъехав, STM32 бампер уже не держит, а source ещё "B".
         if t.bumpers:
@@ -208,6 +208,9 @@ class Brain:
             self._find(now)
         if self.telemetry and self.telemetry.posture:
             self.move = None  # поставят - сами не поедем
+        if self.telemetry and self.telemetry.held:
+            self.cancel_find()  # снимут блокировку - сами не поедем
+            self.move = None
         if self.move and now >= self.next_motors:
             left, right, until = self.move
             if now >= until:

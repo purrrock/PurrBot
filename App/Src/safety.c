@@ -34,6 +34,7 @@ static uint32_t last_stop;
 static bool fault_seen; /* усыплённый драйвер nFAULT не показывает */
 static bool remote_locked = true;
 static bool lifted;
+static bool brain_held; /* пробел в терминале */
 static enum { BUMP_IDLE, BUMP_PAUSE, BUMP_BACK, BUMP_TURN } bump_phase;
 static uint32_t bump_start;
 static bool bump_left, bump_right;
@@ -111,6 +112,12 @@ bool safety_drive(source_t src, int left, int right)
     /* Команды Orange Pi идут потоком: отказы для неё в лог не пишем. */
     bool quiet = src == SRC_BRAIN;
 
+    if (src == SRC_TERMINAL) {
+        brain_held = false; /* снова командуют из терминала */
+    } else if (src == SRC_BRAIN && brain_held) {
+        return false;
+    }
+
     if (lifted) {
         if (!quiet) log_printf("blocked: lifted\r\n");
     } else if (bump_phase != BUMP_IDLE) {
@@ -121,9 +128,12 @@ bool safety_drive(source_t src, int left, int right)
                && (inputs_active(IN_BUMP_LEFT) || inputs_active(IN_BUMP_RIGHT))) {
         /* Уже едущее вперёд останавливает safety_update() по фронту бампера. */
         if (!quiet) log_printf("blocked: bumper pressed\r\n");
+        /* Прежнюю команду уже заменили: продолжать её нельзя. */
+        if (driving) safety_stop("blocked");
     } else if (left + right > 0 && obstacle()) {
         /* Только вперёд: назад и разворот на месте разрешены. */
         if (!quiet) log_printf("blocked: obstacle ahead\r\n");
+        if (driving) safety_stop("blocked");
     } else {
         start(src, left, right);
         return true;
@@ -132,6 +142,19 @@ bool safety_drive(source_t src, int left, int right)
         remote_locked = true;
     }
     return false;
+}
+
+void safety_hold_brain(bool on)
+{
+    if (on != brain_held) {
+        brain_held = on;
+        log_printf("brain %s\r\n", on ? "held" : "released");
+    }
+}
+
+bool safety_brain_held(void)
+{
+    return brain_held;
 }
 
 void safety_remote_released(void)

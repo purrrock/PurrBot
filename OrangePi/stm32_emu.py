@@ -15,6 +15,7 @@ il ic ir  - препятствие перед ИК-датчиком: есть / 
 pir       - движение у датчика PIR: есть / нет
 up flip   - подняли, перевернули: да / нет
 f         - авария драйвера (nFAULT)
+hold      - пробел в терминале: стоп и блокировка мозга / снять
 low       - разряд батареи (off_req; в прошивке пока не реализовано)
 i         - состояние
 reset     - перезагрузить STM32"""
@@ -83,11 +84,15 @@ class Robot:
         self.fault = self.off_req = self.pir = self.ir = 0
         self.seq = 0
         self.posture = 0  # как imu_posture_t
+        self.held = 0     # пробел в терминале
         self.yaw = 0      # сотые градуса; None - нет IMU
         self.shown = "boot"
 
     def _drive(self, source, wheels, now):
-        if self.posture or (self.ir and sum(wheels) > 0):
+        if self.posture or (self.held and source == "O"):
+            return
+        if self.ir and sum(wheels) > 0:
+            self.stop("препятствие")
             return
         if (self.source, self.wheels) != (source, wheels):
             self.log(f"моторы L={wheels[0]} R={wheels[1]} ({source})")
@@ -122,6 +127,7 @@ class Robot:
                 self.tail_command = now
                 self._wag(values[0])
         elif kind == "S" and not values:
+            self.held = 0
             self.stop("S от мозга")
         elif (kind == "M" and len(values) == 2
               and all(-1000 <= v <= 1000 for v in values)):
@@ -160,6 +166,11 @@ class Robot:
             if self.source:
                 self.fault = 1
                 self.stop("авария драйвера")
+        elif name == "hold":
+            self.held ^= 1
+            if self.held:
+                self.stop("пробел")
+            self.log(f"блокировка мозга={self.held}")
         elif name == "low":
             self.off_req = 1
         elif name == "i":
@@ -205,7 +216,7 @@ class Robot:
         source = "B" if self.bump else self.source or "-"
         body = (f"{self.seq},T,{bumpers},{self.fault},0,0,0,"
                 f"{source},{self.off_req},{self.pir},{self.ir},"
-                f"{self.posture},{'-' if self.yaw is None else self.yaw}")
+                f"{self.posture},{'-' if self.yaw is None else self.yaw},{self.held}")
         self.seq = (self.seq + 1) % 256
         return proto.frame(body)
 

@@ -11,7 +11,6 @@
 #define REG_ACCEL_OUT   0x3Bu
 #define REG_PWR_MGMT_1  0x6Bu
 #define REG_WHO_AM_I    0x75u
-#define WHO_AM_I_VALUE  0x68u
 #define TIMEOUT_MS      5u
 
 static bool read_regs(uint8_t reg, uint8_t *data, uint16_t len)
@@ -41,7 +40,7 @@ bool mpu6050_init(uint8_t *who)
         recover();
         return false;
     }
-    if (*who != WHO_AM_I_VALUE) {
+    if (*who != MPU6050_WHO_AM_I) {
         return false;
     }
     /* Разбудить (тактирование от гироскопа X), 200 Гц, фильтр 44 Гц,

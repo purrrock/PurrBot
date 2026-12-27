@@ -129,6 +129,7 @@ static void handle(const msg_t *m)
         }
         break;
     case MSG_STOP:
+        safety_hold_brain(false); /* "СТОП" на телефоне: хозяин у управления */
         if (safety_moving() || safety_reacting()) {
             safety_stop("brain");
         }
@@ -178,9 +179,10 @@ static void send_telemetry(void)
     if (imu_calibrated()) {
         snprintf(yaw, sizeof yaw, "%ld", (long)imu_heading_cdeg());
     }
-    snprintf(body, sizeof body, "%u,T,%u,%u,0,0,0,%c,0,%u,%u,%u,%s",
+    snprintf(body, sizeof body, "%u,T,%u,%u,0,0,0,%c,0,%u,%u,%u,%s,%u",
              (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u, source,
-             inputs_active(IN_PIR) ? 1u : 0u, ir, (unsigned)imu_posture(), yaw);
+             inputs_active(IN_PIR) ? 1u : 0u, ir, (unsigned)imu_posture(), yaw,
+             safety_brain_held() ? 1u : 0u);
     size_t len = proto_frame(tx, sizeof tx, body);
     if (len > 0) {
         (void)HAL_UART_Transmit_IT(&huart1, (uint8_t *)tx, (uint16_t)len);

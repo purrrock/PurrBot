@@ -42,6 +42,7 @@ static uint32_t imu_last;
 
 static void imu_start(void)
 {
+    static uint8_t unknown; /* о чужом чипе пишем один раз */
     uint8_t who;
 
     imu_present = mpu6050_init(&who);
@@ -49,6 +50,10 @@ static void imu_start(void)
     if (imu_present) {
         imu_reset();
         log_printf("imu: WHO_AM_I=0x%02X ok, keep still\r\n", who);
+    } else if (who != 0 && who != MPU6050_WHO_AM_I && who != unknown) {
+        unknown = who;
+        log_printf("imu: WHO_AM_I=0x%02X, expected 0x%02X\r\n", who,
+                   MPU6050_WHO_AM_I);
     }
 }
 
@@ -207,7 +212,10 @@ static void handle_command(int c)
     case 'd': safety_drive(SRC_TERMINAL, 100, -100); break;
     case 'q': safety_drive(SRC_TERMINAL, 100, 0); break; /* только левый мотор */
     case 'e': safety_drive(SRC_TERMINAL, 0, 100); break; /* только правый мотор */
-    case ' ': safety_stop("command"); break;
+    case ' ':
+        safety_stop("command");
+        safety_hold_brain(true);
+        break;
     case '+': safety_change_speed(SPEED_STEP); break;
     case '-': safety_change_speed(-SPEED_STEP); break;
     case 'v': safety_toggle_limit(); break;

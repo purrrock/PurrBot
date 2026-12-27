@@ -76,17 +76,19 @@ class Camera:
 
     def __init__(self, source):
         self.detector = Detector()
-        self.source = source
-        self.capture = cv2.VideoCapture(int(source) if source.isdigit() else source)
+        self.source = int(source) if source.isdigit() else source
+        self.capture = cv2.VideoCapture(self.source)
         if not self.capture.isOpened():
             raise SystemExit(f"камера {source} не открылась")
         self.latest = None  # (время кадра, (угол, расстояние))
         self.shot = None
         self.jpeg = None    # последний обработанный кадр для страницы
         self.frame = None
-        # Сетевой поток копит кадры в буфере: читаем его всё время и берём свежий.
-        self.stream = "://" in source
-        if self.stream:
+        # Живая камера (сеть или USB/CSI) копит кадры в буфере: читаем всё время
+        # и берём свежий. Видеофайл читаем по кадру, иначе он проскочит.
+        self.live = (source.isdigit() or source.startswith("/dev/")
+                     or "://" in source)
+        if self.live:
             threading.Thread(target=self._grab, daemon=True).start()
         threading.Thread(target=self._run, daemon=True).start()
 
@@ -101,7 +103,7 @@ class Camera:
 
     def _run(self):
         while True:
-            if self.stream:
+            if self.live:
                 frame, self.frame = self.frame, None
                 ok = frame is not None
             else:

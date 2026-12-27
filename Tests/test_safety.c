@@ -214,7 +214,30 @@ int main(void)
     assert(safety_drive(SRC_TERMINAL, -100, 100));
     assert(safety_drive(SRC_TERMINAL, -100, -100));
     safety_stop("test");
+
+    /* Отклонённая команда не оставляет прежнюю: назад, потом вперёд. */
+    assert(safety_drive(SRC_TERMINAL, -100, -100));
+    assert(!safety_drive(SRC_TERMINAL, 100, 100));
+    assert(!safety_moving() && left == 0 && right == 0);
+    /* Отказ низшему приоритету чужое движение не трогает. */
+    assert(safety_drive(SRC_TERMINAL, -100, -100));
+    assert(!safety_drive(SRC_BRAIN, 300, 300));
+    assert(safety_moving());
+    safety_stop("test");
     in[IN_IR_LEFT] = false;
+
+    /* Пробел в терминале: "мозг" молчит, пока запрет не снимут. */
+    safety_hold_brain(true);
+    assert(safety_brain_held());
+    assert(!safety_drive(SRC_BRAIN, 300, 300) && !safety_moving());
+    safety_hold_brain(false);
+    assert(safety_drive(SRC_BRAIN, 300, 300));
+    safety_stop("test");
+    safety_hold_brain(true);
+    assert(safety_drive(SRC_TERMINAL, -100, -100));
+    safety_stop("test");
+    assert(safety_drive(SRC_BRAIN, 300, 300));
+    safety_stop("test");
 
     test_tail();
     test_lifted();

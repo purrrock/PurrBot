@@ -140,6 +140,25 @@ class LinkTest(unittest.TestCase):
         self.run_ms(21_000, brain_alive=False)
         self.assertEqual(self.robot.guard.state, "off")
 
+    def test_terminal_hold(self):
+        robot = Robot(0, guard=False, log=lambda *a: None)
+        brain = Brain(lambda data: [robot.frame_in(b, 0)
+                                    for b in proto.Parser().feed(data)],
+                      log=lambda *a: None)
+        sync = lambda: [brain.receive(b, 0.0)
+                        for b in proto.Parser().feed(robot.telemetry())]
+        brain.drive(300, 300, 10, 0.0)
+        brain.tick(0.0)
+        robot.command("hold", 0)
+        sync()
+        brain.tick(0.1)
+        self.assertEqual(brain.telemetry.held, 1)
+        self.assertIsNone(brain.move)  # после снятия сам не поедет
+        self.assertIsNone(robot.source)
+        brain.stop()
+        sync()
+        self.assertEqual(brain.telemetry.held, 0)
+
     def test_web_stop_needs_release(self):
         control, n = Control(), iter(range(100))
 

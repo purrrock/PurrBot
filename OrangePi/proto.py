@@ -59,17 +59,18 @@ class Telemetry:
     ir: int = 0  # биты: 1 левый, 2 центр, 4 правый
     posture: int = 0  # 0 на колёсах, 1 подняли, 2 наклон, 3 вверх ногами
     yaw: int | None = None  # сотые градуса, против часовой плюс; None: нет IMU
+    held: int = 0  # пробел в терминале STM32: команды мозга не принимаются
 
 
 def parse_telemetry(body: str):
     f = body.split(",")
-    if len(f) not in (9, 10, 11, 13) or f[1] != "T":
+    if len(f) not in (9, 10, 11, 13, 14) or f[1] != "T":
         return None
     try:
         imu = []
-        if len(f) == 13:
+        if len(f) >= 13:
             imu = [int(f[11]), None if f[12] == "-" else int(f[12])]
         return Telemetry(*map(int, f[2:7]), f[7], int(f[8]),
-                         *map(int, f[9:11]), *imu)
+                         *map(int, f[9:11]), *imu, *map(int, f[13:]))
     except ValueError:
         return None

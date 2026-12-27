@@ -179,6 +179,7 @@ function show(s) {
     text += '<br>Батарея: ' +
       (s.vbat ? (s.vbat / 1000).toFixed(1) + ' В' : 'не измеряется');
     if (s.find) text += '<br>' + s.find;
+    if (s.held) text += '<br>⏸ стоп из терминала: нажмите «СТОП»';
     if (s.fault) text += '<br>⚠ авария драйвера';
     if (s.posture) text += '<br>⚠ ' + ['', 'подняли', 'наклон', 'вверх ногами'][s.posture];
     if (s.yaw != null) text += '<br>Курс: ' + Math.round(s.yaw / 100) + '°';

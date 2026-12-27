@@ -6,6 +6,8 @@
 
 #include "imu.h"
 
+#define MPU6050_WHO_AM_I 0x68u
+
 /* Тонкая обёртка над I2C2. Вся математика - в imu.c. */
 
 /*

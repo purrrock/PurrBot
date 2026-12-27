@@ -18,7 +18,8 @@ typedef enum {
 /*
  * Движение. left/right — проценты от выбранной скорости со знаком
  * (100 — вся скорость). Для SRC_BRAIN это -1000..1000 от полной мощности.
- * false — команда отклонена.
+ * false — команда отклонена. Если помешали бампер или препятствие, прежнее
+ * движение тоже останавливается.
  */
 bool safety_drive(source_t src, int left, int right);
 
@@ -31,6 +32,13 @@ bool safety_lifted(void);
 
 /* Остановить моторы и отменить реакцию на удар. */
 void safety_stop(const char *reason);
+
+/*
+ * Не пускать команды Orange Pi: её поток M иначе сразу отменяет стоп из
+ * терминала. Команда движения из терминала снимает запрет сама.
+ */
+void safety_hold_brain(bool on);
+bool safety_brain_held(void);
 
 /* Пульт после стопа или удара молчит, пока не отпустят все кнопки. */
 void safety_remote_released(void);
