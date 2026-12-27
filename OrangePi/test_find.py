@@ -1,8 +1,9 @@
+import math
 import unittest
 
 from brain import Brain
 from cat_ai import Obs
-from find_cat import HOLD_S, FindCat
+from find_cat import HOLD_S, LOOK_S, STEP_DEG, TIMEOUT_S, TURN_S, FindCat
 from play import Play
 from proto import Telemetry, parse_telemetry
 from sim import World
@@ -33,6 +34,45 @@ class FindTest(unittest.TestCase):
         ai.update(0.0, Obs(cat=(0.0, 1.2)))
         late = ai.update(HOLD_S + 1, Obs(cat=(0.0, 1.2)))
         self.assertNotEqual(late.state, "found")
+
+    def turn_time(self, rate, sign=1):
+        """Сколько длится первый поворот при скорости rate, град/с."""
+        ai, now, yaw = FindCat(), 0.0, math.pi - 0.1  # переход через 180
+        act = ai.update(now, Obs(yaw=yaw))
+        while act.state != "turn":
+            now += 0.05
+            act = ai.update(now, Obs(yaw=yaw))
+        start = now
+        while act.state == "turn" and now < start + 10:
+            now += 0.05
+            if rate is not None:
+                yaw = math.remainder(yaw + sign * math.radians(rate) * 0.05,
+                                     math.tau)
+            act = ai.update(now, Obs(yaw=None if rate is None else yaw))
+        return now - start
+
+    def test_turn_by_angle(self):
+        # Быстрый и медленный пол: угол один, время разное.
+        self.assertAlmostEqual(self.turn_time(90), STEP_DEG / 90, delta=0.11)
+        self.assertAlmostEqual(self.turn_time(30), STEP_DEG / 30, delta=0.11)
+
+    def test_turn_stuck_or_wrong_sign_times_out(self):
+        self.assertAlmostEqual(self.turn_time(0), TIMEOUT_S, delta=0.11)
+        self.assertAlmostEqual(self.turn_time(90, -1), TIMEOUT_S, delta=0.11)
+
+    def test_turn_without_imu_by_time(self):
+        ai = FindCat()
+        ai.update(0.0, Obs())
+        self.assertEqual(ai.update(LOOK_S, Obs()).state, "turn")
+        self.assertEqual(ai.update(LOOK_S + TURN_S - 0.05, Obs()).state, "turn")
+        self.assertEqual(ai.update(LOOK_S + TURN_S, Obs()).state, "look")
+
+    def test_imu_lost_mid_turn(self):
+        ai = FindCat()
+        ai.update(0.0, Obs(yaw=0.0))
+        ai.update(LOOK_S, Obs(yaw=0.0))
+        self.assertEqual(ai.update(LOOK_S + 0.1, Obs()).state, "turn")
+        self.assertEqual(ai.update(LOOK_S + 0.1 + TURN_S + 0.01, Obs()).state, "look")
 
     def test_pir_wakes_play(self):
         brain = Brain(lambda b: None, log=lambda s: None)

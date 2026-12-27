@@ -19,6 +19,7 @@ class Obs:
     pir: int = 0              # датчик сзади
     quiet: bool = False       # тихие часы
     ir: int = 0               # биты: 1 левый, 2 центр, 4 правый
+    yaw: float | None = None  # курс с IMU, рад, + влево; None: датчика нет
 
 
 @dataclass

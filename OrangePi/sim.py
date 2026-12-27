@@ -113,7 +113,7 @@ class World:
                and visible(self.x, self.y, self.cat.x, self.cat.y))
         bumper = self.stm.bump[1] if self.stm.bump else 0
         return Obs((bearing, dist) if seen else None, bumper, int(pir), self.quiet,
-                   self.ir())
+                   self.ir(), self.a)
 
     def ir(self):
         """Три луча по 15 см от корпуса: левый, центр, правый."""

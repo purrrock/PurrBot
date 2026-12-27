@@ -1,4 +1,5 @@
 """Режим "Найди кота". Без ввода-вывода, время передаётся снаружи."""
+import math
 import random
 
 from cat_ai import Action
@@ -6,6 +7,12 @@ from cat_ai import Action
 GIVE_UP_S = 180.0
 STEPS = 8           # поворотов на месте до переезда
 TURN_S, LOOK_S = 0.4, 1.2
+# Углы поворотов по гироскопу. Без него поворачиваем по времени.
+STEP_DEG, BUMP_DEG, DODGE_DEG = 45, 90, 60
+# Поворот по углу прерывается, если не успел: колёса стоят или буксуют.
+TIMEOUT_S = 2.0
+# Больший скачок курса за тик - не поворот: пауза в руках или обнуление.
+MAX_JUMP = math.radians(45)
 TURN, FWD = 350, 450
 SEEN_S = 0.6        # после кадра ещё поворачиваемся к коту
 SURE_S = 0.5        # непрерывный взгляд: один кадр, повторённый полсекунды
@@ -21,9 +28,30 @@ class FindCat:
         self.first = self.last = None  # с какого и по какое время виден кот
         self.hits = 0                   # отдельные кадры, не тики цикла
         self.cat = None
+        self.yaw = None                 # курс на прошлом тике
+        self.left_to_turn = None        # рад; None - поворот по времени
 
     def enter(self, state, now, length=0.0):
         self.state, self.since, self.length = state, now, length
+        self.left_to_turn = None
+
+    def turn(self, now, seconds, degrees, yaw):
+        self.enter("turn", now, seconds)
+        if yaw is not None:
+            self.length = TIMEOUT_S
+            self.left_to_turn = math.radians(degrees)
+
+    def _track(self, now, yaw):
+        """Сколько ещё поворачивать: вычитаем пройденное с прошлого тика."""
+        if self.left_to_turn is not None:
+            if yaw is None:  # датчик пропал: доворачиваем ещё шаг по времени
+                self.left_to_turn = None
+                self.length = now - self.since + TURN_S
+            elif self.yaw is not None:
+                delta = math.remainder(yaw - self.yaw, math.tau)
+                if abs(delta) < MAX_JUMP:
+                    self.left_to_turn -= delta * self.side
+        self.yaw = yaw
 
     def update(self, now, obs):
         if self.start is None:
@@ -38,7 +66,9 @@ class FindCat:
                 self.hits += 1
             self.last, self.cat = now, obs.cat
         seen = self.last is not None and now - self.last <= SEEN_S
-        over = now - self.since >= self.length
+        self._track(now, obs.yaw)
+        over = (now - self.since >= self.length
+                or (self.left_to_turn is not None and self.left_to_turn <= 0))
 
         if self.state in ("found", "failed"):
             pass
@@ -56,11 +86,11 @@ class FindCat:
                 self.enter("check", now)
         elif obs.bumper:
             self.side = 1 if obs.bumper == 2 else -1  # от удара прочь
-            self.enter("turn", now, 0.8)
+            self.turn(now, 0.8, BUMP_DEG, obs.yaw)
         elif self.state == "drive" and obs.ir:
             # Отворачиваем от препятствия: слева - вправо и наоборот.
             self.side = -1 if obs.ir & 1 else 1 if obs.ir & 4 else self.rng.choice((-1, 1))
-            self.enter("turn", now, 0.6)
+            self.turn(now, 0.6, DODGE_DEG, obs.yaw)
         elif self.state in ("check", "aim"):
             self.enter("look", now, LOOK_S)
         elif over and self.state == "turn":
@@ -73,7 +103,7 @@ class FindCat:
             if self.steps > STEPS and not obs.ir:
                 self.enter("drive", now, self.rng.uniform(1.5, 3.5))
             else:
-                self.enter("turn", now, TURN_S)
+                self.turn(now, TURN_S, STEP_DEG, obs.yaw)
 
         act = Action(state=self.state)
         if self.state in ("turn", "aim") and not (self.state == "aim" and now - self.since >= self.length):

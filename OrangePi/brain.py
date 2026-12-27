@@ -6,6 +6,7 @@
 На Orange Pi: python brain.py --port /dev/ttyS<N>
 """
 import argparse
+import math
 import time
 
 import serial
@@ -122,7 +123,9 @@ class Brain:
         fresh = self.cat and now - self.cat[0] < CAT_FRESH_S
         act = self.finder.update(now, Obs(cat=self.cat[1] if fresh else None,
                                           bumper=t.bumpers or (3 if t.source == "B" else 0),
-                                          pir=t.pir or 0, ir=t.ir))
+                                          pir=t.pir or 0, ir=t.ir,
+                                          yaw=None if t.yaw is None
+                                          else math.radians(t.yaw / 100)))
         self.move = (act.left, act.right, now + 0.2)
         if act.tail:
             self.wag(act.tail, 0.2, now)
