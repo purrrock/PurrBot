@@ -23,6 +23,8 @@ jobs:
           ./test_encoders
           gcc -Wall -Wextra -Werror -DBATTERY_NO_HAL -IApp/Inc Tests/test_battery.c App/Src/battery.c -o test_battery
           ./test_battery
+          gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_speed.c App/Src/speed.c -o test_speed
+          ./test_speed
       - name: Build
         run: |
           for preset in Debug Release; do

@@ -59,6 +59,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     App/Src/mpu6050.c
     App/Src/proto.c
     App/Src/safety.c
+    App/Src/speed.c
     App/Src/tail.c
 )
 

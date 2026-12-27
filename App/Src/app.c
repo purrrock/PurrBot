@@ -203,7 +203,7 @@ static void handle_command(int c)
     /* Эхо распознанной команды. */
     if (c == ' ') {
         log_printf("space Ok\r\n");
-    } else if (c != '\0' && strchr("wsadqe+-vpm1234iz", c) != NULL) {
+    } else if (c != '\0' && strchr("wsadqe+-vpm1234izc", c) != NULL) {
         log_printf("%c Ok\r\n", c);
     }
 
@@ -231,6 +231,9 @@ static void handle_command(int c)
         log_printf("auto squeak %s\r\n", auto_squeak ? "on" : "off");
         break;
     case 'i': print_imu(); break;
+    case 'c':
+        log_printf("speed loop %s\r\n", motors_toggle_closed_loop() ? "on" : "off");
+        break;
     case 'z':
         imu_yaw_zero();
         print_imu();
@@ -239,7 +242,7 @@ static void handle_command(int c)
         log_printf("unknown command\r\n"
                    "w/s a/d q/e - move, space - stop, +/- - speed, "
                    "v - duty limit, p 1-4 - sounds, m - auto squeak, "
-                   "i - imu, z - zero yaw\r\n");
+                   "i - imu, z - zero yaw, c - speed loop\r\n");
         break;
     }
 }
@@ -297,6 +300,7 @@ void app_loop(void)
 
     update_imu(); /* раньше команд движения этого прохода */
     encoders_update(now);
+    motors_update(now);
     battery_poll(now);
     {
         static battery_level_t batt_shown = BATT_UNKNOWN;

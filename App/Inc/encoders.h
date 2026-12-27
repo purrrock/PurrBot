@@ -30,4 +30,8 @@ uint32_t encoders_count(encoder_id_t id);
 int16_t encoders_speed(encoder_id_t id); /* импульсов/с со знаком команды */
 bool encoders_stalled(uint32_t now_ms);
 
+/* Согласованный снимок для регулятора скорости. */
+void encoders_sample(encoder_id_t id, uint32_t *pulses, uint32_t *period,
+                     uint32_t *edge);
+
 #endif

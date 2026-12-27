@@ -7,6 +7,8 @@
 static volatile uint32_t count[ENC_COUNT]; /* пишет прерывание */
 static uint32_t snap[ENC_COUNT];
 static uint32_t last_us[ENC_COUNT];
+static volatile uint32_t period_us[ENC_COUNT]; /* между двумя последними */
+static volatile uint32_t edge_ms[ENC_COUNT];   /* не трогается командами */
 /* Последний импульс или старт движения: от этой отметки ждём следующий. */
 static volatile uint32_t last_pulse_ms[ENC_COUNT];
 static int16_t cmd[ENC_COUNT];
@@ -26,6 +28,7 @@ void encoders_reset(uint32_t now_ms)
 {
     for (int i = 0; i < ENC_COUNT; i++) {
         count[i] = snap[i] = last_us[i] = last_pulse_ms[i] = 0;
+        period_us[i] = edge_ms[i] = 0;
         cmd[i] = speed[i] = 0;
         pulsed[i] = false;
     }
@@ -42,6 +45,10 @@ void encoders_on_edge(encoder_id_t id, uint32_t now_us, uint32_t now_ms)
     if (pulsed[id] && (uint32_t)(now_us - last_us[id]) < ENCODER_MIN_US) {
         return;
     }
+    if (pulsed[id]) {
+        period_us[id] = now_us - last_us[id];
+    }
+    edge_ms[id] = now_ms;
     pulsed[id] = true;
     heard = true;
     last_us[id] = now_us;
@@ -115,6 +122,17 @@ uint32_t encoders_count(encoder_id_t id)
 int16_t encoders_speed(encoder_id_t id)
 {
     return (unsigned)id < ENC_COUNT ? speed[id] : 0;
+}
+
+void encoders_sample(encoder_id_t id, uint32_t *pulses, uint32_t *period,
+                     uint32_t *edge)
+{
+    /* Без запрета прерываний: перечитываем, если импульс пришёл посередине. */
+    do {
+        *pulses = count[id];
+        *period = period_us[id];
+        *edge = edge_ms[id];
+    } while (*pulses != count[id]);
 }
 
 bool encoders_stalled(uint32_t now_ms)
