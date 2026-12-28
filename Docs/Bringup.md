@@ -13,7 +13,7 @@ PA10 → TX, GND); лог STM32 в это время не виден. Если �
 
 ## 0. Прошивка
 
-- [ ] CubeMX: PC14 `TOF_XSHUT_L`, PC15 `TOF_XSHUT_R` — Output Open Drain, Low, без
+- [x] CubeMX: PC14 `TOF_XSHUT_L`, PC15 `TOF_XSHUT_R` — Output Open Drain, Low, без
       подтяжки; LSE выключен. Без этих меток проект не соберётся.
 - [ ] Прошить сборку **без** `PURRBOT_BRAIN_GUARD`, `BATTERY_SENSE` = 0.
 - [ ] В логе `PurrBot start`, `battery: sense off`, PC13 мигает.
