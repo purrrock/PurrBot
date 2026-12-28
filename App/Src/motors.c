@@ -11,6 +11,10 @@ static uint32_t limit_percent = 70u;
 static bool closed_loop = MOTORS_CLOSED_LOOP;
 static int16_t target[ENC_COUNT];
 static uint32_t pid_last, pid_log;
+static uint32_t wake_ms; /* когда драйвер разбужен */
+
+/* DRV8833 после nSLEEP=1 просыпается до 1 мс, nFAULT в это время не смотрим. */
+#define MOTORS_WAKE_MS 5u
 
 static void set_channel(uint32_t ch_fwd, uint32_t ch_rev, int16_t value)
 {
@@ -84,7 +88,10 @@ void motors_set(int16_t left, int16_t right)
 {
     set_targets(left, right);
     write_pwm();
-    HAL_GPIO_WritePin(MOTORS_EEP_GPIO_Port, MOTORS_EEP_Pin, GPIO_PIN_SET);
+    if (HAL_GPIO_ReadPin(MOTORS_EEP_GPIO_Port, MOTORS_EEP_Pin) == GPIO_PIN_RESET) {
+        wake_ms = HAL_GetTick();
+        HAL_GPIO_WritePin(MOTORS_EEP_GPIO_Port, MOTORS_EEP_Pin, GPIO_PIN_SET);
+    }
     encoders_set_command(left, right, HAL_GetTick());
 }
 
@@ -139,6 +146,9 @@ bool motors_fault(void)
 {
     /* В режиме сна выход nFAULT не показателен. */
     if (HAL_GPIO_ReadPin(MOTORS_EEP_GPIO_Port, MOTORS_EEP_Pin) == GPIO_PIN_RESET) {
+        return false;
+    }
+    if (HAL_GetTick() - wake_ms < MOTORS_WAKE_MS) {
         return false;
     }
     return HAL_GPIO_ReadPin(MOTORS_ULT_GPIO_Port, MOTORS_ULT_Pin) == GPIO_PIN_RESET;
