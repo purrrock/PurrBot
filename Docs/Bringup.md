@@ -15,17 +15,17 @@ PA10 → TX, GND); лог STM32 в это время не виден. Если �
 
 - [x] CubeMX: PC14 `TOF_XSHUT_L`, PC15 `TOF_XSHUT_R` — Output Open Drain, Low, без
       подтяжки; LSE выключен. Без этих меток проект не соберётся.
-- [ ] Прошить сборку **без** `PURRBOT_BRAIN_GUARD`, `BATTERY_SENSE` = 0.
+- [x] Прошить сборку **без** `PURRBOT_BRAIN_GUARD`, `BATTERY_SENSE` = 0.
 cmake --preset Debug --fresh -DPURRBOT_BRAIN_GUARD=OFF
 cmake --build --preset Debug
-- [ ] В логе `PurrBot start`, `battery: sense off`, PC13 мигает.
+- [x] В логе `PurrBot start`, `battery: sense off`, PC13 мигает.
 
 ## 1. Моторы (колёса в воздухе, MB102)
 
-- [ ] DRV8833 подключён, общий GND. Отправить `v`: `duty limit 100%` (только при 5 В;
+- [x] DRV8833 подключён, общий GND. Отправить `v`: `duty limit 100%` (только при 5 В;
       после сброса снова 70 %).
-- [ ] `q` — только левое колесо вперёд, `e` — только правое. Назад — поменять провода мотора.
-- [ ] `w`, `s`, `a`, `d`; `+` и `-`; пробел; сам останавливается через 1 с (`stop: timeout`).
+- [x] `q` — только левое колесо вперёд, `e` — только правое. Назад — поменять провода мотора.
+- [x] `w`, `s`, `a`, `d`; `+` и `-`; пробел; сам останавливается через 1 с (`stop: timeout`).
 
 MB102 слаб: моторы проверять по одному.
 
