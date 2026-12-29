@@ -33,7 +33,7 @@
 #define DUTY_BATTERY        70
 #define DUTY_BENCH          100
 
-static int speed = 600;
+static int speed = 400;
 static bool driving;
 static source_t source;
 static int cur_left, cur_right; /* проценты от speed; SRC_BRAIN: -1000..1000 */

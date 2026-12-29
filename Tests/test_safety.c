@@ -147,10 +147,10 @@ int main(void)
 {
     /* Терминал: стоп через 1 с; смена скорости не продлевает команду. */
     assert(safety_drive(SRC_TERMINAL, 100, 100));
-    assert(left == 600 && right == 600);
+    assert(left == 400 && right == 400);
     run(900);
     safety_change_speed(100);
-    assert(left == 700 && right == 700);
+    assert(left == 500 && right == 500);
     run(100);
     assert(!safety_moving() && left == 0);
 
@@ -165,9 +165,9 @@ int main(void)
     assert(!safety_drive(SRC_REMOTE, 100, 100));
     safety_remote_released();
     assert(safety_drive(SRC_REMOTE, 150, 50));
-    assert(left == 900 && right == 300);
+    assert(left == 600 && right == 200);
     assert(!safety_drive(SRC_TERMINAL, -100, -100));
-    assert(left == 900);
+    assert(left == 600);
 
     /* Залипшая кнопка: стоп через 5 с и повторно не стартуем. */
     run(5000);
@@ -180,10 +180,10 @@ int main(void)
     assert(safety_reacting() && !safety_moving());
     assert(!safety_drive(SRC_TERMINAL, -100, -100));
     run(200);
-    assert(left == -600 && right == -600);
+    assert(left == -400 && right == -400);
     in[IN_BUMP_RIGHT] = false;
     run(500);
-    assert(left == -600 && right == 600);
+    assert(left == -400 && right == 400);
     run(400);
     assert(!safety_reacting() && !safety_moving());
 
