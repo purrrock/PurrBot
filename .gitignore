@@ -63,3 +63,7 @@ __pycache__/
 OrangePi/*.onnx
 OrangePi/found.jpg
 emu.log
+
+# архивы
+*.zip
+*.7z
