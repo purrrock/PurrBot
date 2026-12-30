@@ -1,4 +1,4 @@
-# UART Blue Pill ↔ Orange Pi (черновик, шаг 7 плана)
+# UART STM32 ↔ Orange Pi (черновик, шаг 7 плана)
 
 USART1: PA9 — TX, PA10 — RX, 115200 8N1, уровни 3,3 В.
 Сторона STM32 реализована (`App/Src/proto.c`, `link.c`, `brain.c`), на железе не проверена.
