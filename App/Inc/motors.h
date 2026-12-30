@@ -11,16 +11,25 @@
 #define MOTORS_CLOSED_LOOP 0
 #endif
 
+/*
+ * Плавный разгон: за сколько мс команда меняется на MOTORS_MAX (реверс на
+ * полном ходу - вдвое дольше). 0 - без рампы. motors_stop() всегда мгновенный.
+ */
+#ifndef MOTORS_RAMP_MS
+#define MOTORS_RAMP_MS 250
+#endif
+
 void motors_init(void);
 
 /* -MOTORS_MAX..MOTORS_MAX, знак задаёт направление, 0 — выбег. */
+/* Моторы выходят на команду по рампе в motors_update(). */
 void motors_set(int16_t left, int16_t right);
 
 /* Потолок ШИМ в процентах; действует со следующего motors_set(). */
 void motors_set_limit(int percent);
 int motors_limit(void);
 
-/* Из главного цикла: шаг ПИД. */
+/* Из главного цикла: шаг рампы и ПИД. */
 void motors_update(uint32_t now_ms);
 
 /* Команда терминала 'c'. Возвращает новое состояние. */
