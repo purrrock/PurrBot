@@ -1,7 +1,7 @@
 """Проверка YOLOv8n (Open Images V7, 601 класс) камерой телефона.
 
-Модель yolov8n-oiv7.onnx положить рядом со скриптом или в «Загрузки».
-python detect_phone2.py [порог, по умолчанию 0.25], затем открыть http://127.0.0.1:8000
+Модели yolov8n-oiv7.onnx и yolov8s-oiv7.onnx положить рядом со скриптом или в «Загрузки».
+python detect_phone2.py [порог, по умолчанию 0.25] [n или s, по умолчанию s], затем открыть http://127.0.0.1:8000
 """
 import json
 import shutil
@@ -14,7 +14,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-FILE = "yolov8n-oiv7.onnx"
+FILE = f"yolov8{sys.argv[2] if len(sys.argv) > 2 else 's'}-oiv7.onnx"
 MODEL = Path(__file__).resolve().with_name(FILE)
 if not MODEL.exists():
     MODEL = Path.home() / "storage/downloads" / FILE
@@ -175,6 +175,7 @@ def main():
     if not MODEL.exists():
         raise SystemExit(f"Нет файла {FILE}: скачайте его и положите рядом")
     net = cv2.dnn.readNet(str(MODEL))
+    print("Модель:", MODEL.name)
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, kind, body):
