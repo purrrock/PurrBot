@@ -60,7 +60,7 @@ dkms.conf
 __pycache__/
 
 # модель и снимки
-OrangePi/*.onnx
+*.onnx
 OrangePi/found.jpg
 emu.log
 
