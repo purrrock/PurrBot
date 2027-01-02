@@ -87,6 +87,15 @@ int main(void)
     run(6000);
     assert(goal_status() == GOAL_DONE && goal_done() <= -18 && goal_done() >= -22);
 
+    /* Назад вслепую далеко нельзя, в том числе "до препятствия". */
+    goal_move(20, -9999, 0, true, tick);
+    assert(goal_status() == GOAL_REJECTED && !safety_moving() && goal_done() == 0);
+    goal_move(21, -(GOAL_BACK_MAX_CM + 1), 0, true, tick);
+    assert(goal_status() == GOAL_REJECTED && !safety_moving());
+    goal_move(22, -GOAL_BACK_MAX_CM, 0, true, tick);
+    assert(goal_status() == GOAL_RUNNING && left < 0);
+    goal_cancel();
+
     /* До препятствия. */
     goal_move(5, 9999, 0, true, tick);
     run(2000);

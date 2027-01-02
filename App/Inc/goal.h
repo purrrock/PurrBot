@@ -37,6 +37,8 @@
 #define GOAL_LINK_MS      1000u /* цель "мозга" без пульса H дольше - стоп */
 #define GOAL_NO_PULSE_MS  1500u
 #define GOAL_MAX_MS       30000u
+/* Сзади датчиков нет: дальше назад (и "до препятствия") не едем. */
+#define GOAL_BACK_MAX_CM  100
 
 typedef enum {
     GOAL_NONE,
@@ -47,6 +49,7 @@ typedef enum {
     GOAL_CANCELLED, /* другая команда, пульт, подняли, пропал "мозг" */
     GOAL_TIMEOUT,
     GOAL_NO_SENSOR, /* поворот без откалиброванного MPU-6050 */
+    GOAL_REJECTED,  /* недопустимая команда: назад дальше GOAL_BACK_MAX_CM */
 } goal_status_t;
 
 /* deg: плюс - против часовой; 0 - отменить текущую цель. */

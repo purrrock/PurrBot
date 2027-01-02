@@ -172,6 +172,12 @@ void goal_move(uint8_t new_id, int cm, int cm_s, bool from_brain, uint32_t now)
         settling = false;
         return;
     }
+    if (cm < -GOAL_BACK_MAX_CM) {
+        progress = 0;
+        result = GOAL_REJECTED;
+        report();
+        return;
+    }
     start(now);
 }
 

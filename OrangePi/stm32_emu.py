@@ -132,6 +132,9 @@ class Robot:
         if kind == "R" and self.yaw is None:
             self.goal_status = proto.GOAL_NO_SENSOR
             return
+        if kind == "D" and value < -proto.GOAL_BACK_MAX_CM:
+            self.goal_status = proto.GOAL_REJECTED
+            return
         sign = 1 if value > 0 else -1
         wheels = (-400 * sign, 400 * sign) if kind == "R" else (400 * sign, 400 * sign)
         speed = 90 if kind == "R" else (values[2] or 15)

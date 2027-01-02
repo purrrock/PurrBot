@@ -43,6 +43,12 @@ class GoalTest(unittest.TestCase):
         self.run_for(0.3)
         self.assertEqual(self.brain.telemetry.goal_status, proto.GOAL_BLOCKED)
 
+    def test_no_blind_reverse(self):
+        self.brain.command("go -9999", self.ms / 1000)
+        self.run_for(0.3)
+        self.assertEqual(self.brain.telemetry.goal_status, proto.GOAL_REJECTED)
+        self.assertIsNone(self.robot.source)
+
     def test_search_turns_by_goal(self):
         self.brain.camera = type("Cam", (), {"explore": False})()
         self.brain.find(self.ms / 1000)

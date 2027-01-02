@@ -5,7 +5,8 @@ from dataclasses import dataclass
 MAX_FRAME = 96  # вместе с '$' и '\n'
 # Статус цели в телеметрии (App/Inc/goal.h)
 (GOAL_NONE, GOAL_RUNNING, GOAL_DONE, GOAL_BLOCKED, GOAL_STALL,
- GOAL_CANCELLED, GOAL_TIMEOUT, GOAL_NO_SENSOR) = range(8)
+ GOAL_CANCELLED, GOAL_TIMEOUT, GOAL_NO_SENSOR, GOAL_REJECTED) = range(9)
+GOAL_BACK_MAX_CM = 100  # назад дальше STM32 не поедет: сзади нет датчиков
 # Режимы хвоста, кадр W (App/Inc/tail.h)
 TAIL_STILL, TAIL_WAG, TAIL_FLICK = 0, 1, 2
 
