@@ -56,6 +56,8 @@ c.onpointermove = drag;
 c.onpointerup = c.onpointercancel = () => { finger = null; post({release: 1}); };
 
 function draw() {
+  const height = Math.round(c.width * s.room[1] / s.room[0]);
+  if (c.height !== height) c.height = $('m').height = height;
   const k = c.width / s.room[0], Y = y => (s.room[1] - y) * k;
   const disc = (x, y, r, color) => {
     g.fillStyle = color; g.beginPath(); g.arc(x * k, Y(y), r * k, 0, 7); g.fill();
@@ -89,7 +91,7 @@ function draw() {
     g.strokeStyle = '#0002'; g.lineWidth = 1;
     for (let i = 0; i < s.room[0]; i++) for (let j = 0; j < s.room[1]; j++) {
       g.strokeRect(i * k, Y(j + 1), k, k);
-      g.fillStyle = '#0006'; g.fillText('ABCD'[i] + (j + 1), i * k + 16, Y(j + 1) + 18);
+      g.fillStyle = '#0006'; g.fillText('ABCDEF'[i] + (j + 1), i * k + 16, Y(j + 1) + 18);
     }
   }
   $('log').textContent = s.mode !== 'explore' ? '' : 'Список находок:\n' +

@@ -9,7 +9,7 @@ import sim
 from mapper import CELL
 from web import HTTPServer
 
-MAP_FILE = Path(__file__).with_name("explorer_map.json")
+MAP_FILE = Path(__file__).with_name("explorer_map.flat.json")
 PAGE = Path(__file__).with_name("sim.html")
 SCENARIO = {"ambush": "ambush", "curious": "curious", "mix": "mix"}
 MODES = ("cat", *SCENARIO, "find", "play", "explore")
@@ -58,7 +58,7 @@ class Session:
                 x, y = map(float, d[key])
                 near = next((i for i in self.items
                              if abs(i[0] - x) + abs(i[1] - y) < 0.15), None)
-                free = not sim.blocked(x, y, 0.03)
+                free = not self.world.blocked(x, y, 0.03)
                 if key == "delete" and near:
                     self.items.remove(near)
                 elif key == "press":
@@ -71,7 +71,7 @@ class Session:
             if "cat" in d:
                 x, y = map(float, d["cat"])
                 cat.held = True
-                if not sim.blocked(x, y, 0.15):
+                if not self.world.blocked(x, y, 0.15):
                     cat.x, cat.y = x, y
             if d.get("release"):
                 cat.held = False
@@ -81,7 +81,7 @@ class Session:
             w, c = self.world, self.world.cat
             act = w.action
             return {
-                "room": [sim.W, sim.H], "furniture": sim.FURNITURE,
+                "room": [w.room.w, w.room.h], "furniture": w.room.solids,
                 "fov": sim.FOV, "r": sim.R, "t": w.t, "mode": self.mode,
                 "robot": [w.x, w.y, w.a], "wheels": w.stm.wheels, "ir": w.ir(),
                 "cat": [c.x, c.y], "items": self.items, "journal": w.journal.items,

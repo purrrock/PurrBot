@@ -11,16 +11,20 @@ LOOK_S = 3.0        # медленному детектору нужно нес�
 SETTLE_S = 0.5      # после поворота кадр ещё смазан
 DRIVE_S = 6.0       # потом остановка, чтобы осмотреться
 GOAL_S = 25.0       # не доехали за это время - цель пока недоступна
+IDLE_S, IDLE_M = 25.0, 0.3  # столько топчемся на месте - выбираемся вслепую
 
 
 class Explore(FindCat):
     give_up, look_s = EXPLORE_S, LOOK_S
     mapper = None   # без карты обход случайный, как раньше
+    escaping = False
 
     def __init__(self, rng=None):
         super().__init__(rng)
         self.goal, self.path, self.goal_since = None, [], 0.0
         self.banned = []  # [(когда, точка)]
+        self.anchor, self.moved_at = None, 0.0
+        self.forward = False  # прошлая команда вела вперёд
 
     def update(self, now, obs):
         if self.mapper is None:
@@ -29,19 +33,40 @@ class Explore(FindCat):
             self.start, self.since = now, now
         stall = self.stall.check(now, obs.stall)
         age = now - self.since
+        pos = (self.mapper.x, self.mapper.y)
+        if self.anchor is None or math.dist(pos, self.anchor) > IDLE_M:
+            self.anchor, self.moved_at = pos, now
         if self.state == "failed" or now - self.start > self.give_up or stall == "stuck":
             self.state, self.goal = "failed", None
         elif stall == "back":
             self._ban(now)
             self.enter("unstick", now, UNSTICK_S)
-        elif obs.bumper or (self.state == "drive" and obs.ir):
+        elif now - self.moved_at > IDLE_S and self.state not in ("turn", "escape"):
+            self._ban(now)
+            self.moved_at = now
+            self.side = self.rng.choice((-1, 1))
+            self.enter("turn", now, self.rng.uniform(0.4, 1.6))
+            self.escaping = True
+        # при повороте на месте ИК видит стены сбоку - это не препятствие на пути
+        elif obs.bumper or (self.forward and obs.ir):
             hit = obs.bumper or obs.ir
             self.side = -1 if hit & 1 else 1
+            for bit, angle in ((1, 0.6), (2, 0.0), (4, -0.6)):
+                if obs.ir & bit:
+                    self.mapper.bump(angle, 0.22)   # чтобы путь обходил это место
             self._ban(now)
-            self.enter("turn", now, 0.6)
+            self.escaping = True
+            self.enter("turn", now, 0.4)
         elif self.state in ("turn", "unstick"):
-            if age >= self.length:
-                self.enter("look", now, LOOK_S)
+            # с любым ИК прошивка вперёд не пустит: крутимся, пока не освободится
+            if age >= self.length and not (self.escaping and obs.ir and age < 3.0):
+                if self.escaping:
+                    self.escaping = False
+                    self.enter("escape", now, 2.0)
+                else:
+                    self.enter("look", now, LOOK_S)
+        elif self.state == "escape" and (age >= self.length or (self.forward and obs.ir)):
+            self.enter("look", now, LOOK_S)
         elif self.state == "look" and age >= self.length:
             self._choose(now)
             self.enter("drive", now, DRIVE_S)
@@ -55,6 +80,9 @@ class Explore(FindCat):
             act.left, act.right = self.stall.back
         elif self.state == "drive":
             act.left, act.right = self._follow(now)
+        elif self.state == "escape":
+            act.left = act.right = FWD
+        self.forward = act.left > 0 and act.right > 0
         self.stall.remember(act.left, act.right)
         return act
 

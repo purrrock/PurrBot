@@ -22,6 +22,17 @@ from stm32_emu import Robot
 W, H = 4.0, 3.0                      # комната, м
 FURNITURE = [(1.0, 0.7, 1.7, 1.2), (2.7, 1.8, 3.4, 2.2)]  # x1, y1, x2, y2
 R = 0.1                              # радиус робота
+Room = collections.namedtuple("Room", "name w h solids")
+HOME = Room("home", W, H, FURNITURE)
+# Квартира для "Исследователя": две комнаты и коридор 0,8 м. Всё вне пола - стены.
+# У дивана и шкафа щели 15 см до стен: робот (20 см) туда не пролезет.
+FLAT = Room("flat", 6.0, 3.5, [
+    (3.0, 0.0, 4.0, 1.2), (3.0, 2.0, 4.0, 3.5),      # вокруг коридора
+    (4.0, 0.0, 6.0, 0.4), (4.0, 2.8, 6.0, 3.5),      # вокруг малой комнаты
+    (0.15, 2.4, 1.3, 3.35),                          # диван в углу
+    (1.4, 0.8, 2.0, 1.3),                            # стол
+    (5.0, 2.0, 5.85, 2.65),                          # шкаф в углу
+])
 VMAX, BASE = 0.5, 0.15               # м/с при 1000; колея, м
 FOV, RANGE = math.radians(160), 2.5  # камера
 DT = 0.05
@@ -35,16 +46,16 @@ def wrap(a):
     return math.atan2(math.sin(a), math.cos(a))
 
 
-def blocked(x, y, r):
-    if not (r <= x <= W - r and r <= y <= H - r):
+def blocked(x, y, r, room=HOME):
+    if not (r <= x <= room.w - r and r <= y <= room.h - r):
         return True
     return any(math.hypot(x - max(a, min(x, c)), y - max(b, min(y, d))) <= r
-               for a, b, c, d in FURNITURE)
+               for a, b, c, d in room.solids)
 
 
-def visible(x1, y1, x2, y2):
+def visible(x1, y1, x2, y2, room=HOME):
     n = int(math.hypot(x2 - x1, y2 - y1) / 0.05) + 1
-    return not any(blocked(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, 0)
+    return not any(blocked(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, 0, room)
                    for i in range(n + 1))
 
 
@@ -95,6 +106,9 @@ class World:
         self.cat = Cat(rng)
         ai_rng = random.Random(rng.random())
         self.explore = explore
+        self.room = FLAT if explore else HOME
+        if explore:
+            self.cat.x, self.cat.y = 5.5, 1.0
         self.items = [] if items is None else items  # [x, y, название]
         self.journal = Journal(None)
         self.next_frame = 0.0
@@ -119,14 +133,20 @@ class World:
         self.shown = "sleep"
         self.stats = collections.Counter()
 
+    def blocked(self, x, y, r):
+        return blocked(x, y, r, self.room)
+
+    def visible(self, x1, y1, x2, y2):
+        return visible(x1, y1, x2, y2, self.room)
+
     def look(self):
         """Кадр "камеры": видимые предметы в секторе до 1,5 м, по клеткам 1x1 м."""
         zones, found = {}, []
         for x, y, name in [*self.items, [self.cat.x, self.cat.y, "Cat"]]:
             bearing = wrap(math.atan2(y - self.y, x - self.x) - self.a)
             if (abs(bearing) < FOV / 2 and math.hypot(x - self.x, y - self.y) < 1.5
-                    and visible(self.x, self.y, x, y)):
-                zone = "ABCD"[min(3, int(x))] + str(min(3, int(y) + 1))
+                    and self.visible(self.x, self.y, x, y)):
+                zone = "ABCDEF"[min(5, int(x))] + str(min(4, int(y) + 1))
                 found.append((name, bearing + self.noise.gauss(0, 0.03),
                                 math.hypot(x - self.x, y - self.y) * self.noise.gauss(1, 0.15)))
                 zones.setdefault(zone, []).append([0, 0, 0, 0, 0.9, 0, name])
@@ -142,7 +162,7 @@ class World:
         """VL53L0X: ближайшее препятствие в конусе или None."""
         for n in range(5, int(TOF_MAX / 0.02)):
             d = n * 0.02
-            if any(blocked(self.x + d * math.cos(self.a + angle + s),
+            if any(self.blocked(self.x + d * math.cos(self.a + angle + s),
                            self.y + d * math.sin(self.a + angle + s), 0)
                    for s in (-0.07, 0.0, 0.07)):
                 return d + self.noise.gauss(0, 0.01 + 0.02 * d)
@@ -170,10 +190,10 @@ class World:
         dx, dy = self.cat.x - self.x, self.cat.y - self.y
         dist, bearing = math.hypot(dx, dy), wrap(math.atan2(dy, dx) - self.a)
         seen = (abs(bearing) < FOV / 2 and dist < RANGE
-                and visible(self.x, self.y, self.cat.x, self.cat.y))
+                and self.visible(self.x, self.y, self.cat.x, self.cat.y))
         pir = (self.cat.mood in ("walk", "stalk", "pounce") and dist < 3
                and abs(wrap(bearing - math.pi)) < math.radians(50)
-               and visible(self.x, self.y, self.cat.x, self.cat.y))
+               and self.visible(self.x, self.y, self.cat.x, self.cat.y))
         bumper = self.stm.bump[1] if self.stm.bump else 0
         return Obs((bearing, dist) if seen else None, bumper, int(pir), self.quiet,
                    self.ir(), self.a, self.stm.stall)
@@ -183,7 +203,7 @@ class World:
         bits = 0
         for bit, side in ((1, 0.6), (2, 0.0), (4, -0.6)):
             a = self.a + side
-            if (blocked(self.x + 0.25 * math.cos(a), self.y + 0.25 * math.sin(a), 0)
+            if (self.blocked(self.x + 0.25 * math.cos(a), self.y + 0.25 * math.sin(a), 0)
                     or math.hypot(self.x + 0.2 * math.cos(a) - self.cat.x,
                                   self.y + 0.2 * math.sin(a) - self.cat.y) < 0.15):
                 bits |= bit
@@ -207,7 +227,7 @@ class World:
         self.a = wrap(a)
         if self.explore:
             self.sense(left, right)
-        if not blocked(x, y, R):
+        if not self.blocked(x, y, R):
             self.x, self.y = x, y
             self.pushing = 0.0
         elif v <= 0 and (left or right):
@@ -218,7 +238,7 @@ class World:
                 self.stm.stalled(ms)
                 self.stats["заклинивания"] += 1
         elif not self.stm.bump and v > 0:  # бампер только спереди
-            side = "br" if blocked(self.x + R * math.cos(a - 0.5),
+            side = "br" if self.blocked(self.x + R * math.cos(a - 0.5),
                                    self.y + R * math.sin(a - 0.5), 0.05) else "bl"
             self.stm.command(side, ms)
             self.mapper.bump(-0.5 if side == "br" else 0.5)
