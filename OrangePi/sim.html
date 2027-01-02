@@ -9,6 +9,7 @@
  select,button{font:inherit;padding:10px;margin:4px;border:0;border-radius:8px;background:#357;color:#fff}
 </style>
 <canvas id="c" width="800" height="600"></canvas>
+<canvas id="m" width="800" height="600" hidden></canvas>
 <div id="info">подключение…</div>
 <select id="mode"><option value="cat">Мышь</option><option value="ambush">Засада</option><option value="curious">Любопытство</option><option value="mix">Все сценарии</option><option value="find">Найди кота</option><option value="play">Игра</option><option value="explore">Исследователь</option></select>
 <select id="speed"><option value="1">×1</option><option value="4">×4</option><option value="16">×16</option></select>
@@ -96,10 +97,33 @@ function draw() {
   if (s.squeak) g.fillText('Пи-Пи', x * k, Y(y + 0.22));
 }
 
+// То, что робот знает сам: белое свободно, чёрное занято, серое не видел.
+function drawMap() {
+  const m = $('m'), h = m.getContext('2d'), d = s.map;
+  m.hidden = !d;
+  if (!d) return;
+  const k = m.width / s.room[0], Y = y => (s.room[1] - y) * k;
+  h.fillStyle = '#999'; h.fillRect(0, 0, m.width, m.height);
+  d.cells.forEach(([i, j, v]) => {
+    h.fillStyle = v > 0 ? '#111' : '#fff';
+    h.fillRect(i * d.cell * k, Y((j + 1) * d.cell), d.cell * k + 1, d.cell * k + 1);
+  });
+  const [x, y, a] = d.pose;
+  h.strokeStyle = '#2a7'; h.lineWidth = 3; h.beginPath(); h.arc(x * k, Y(y), s.r * k, -a, -a + 6.283);
+  h.lineTo(x * k, Y(y)); h.stroke();
+  h.font = '16px system-ui'; h.textAlign = 'center'; h.fillStyle = '#25c';
+  d.objects.forEach(([ox, oy, name]) => {
+    h.fillRect(ox * k - 4, Y(oy) - 4, 8, 8); h.fillText(name, ox * k, Y(oy) - 8);
+  });
+  const err = Math.hypot(x - s.robot[0], y - s.robot[1]);
+  h.fillStyle = '#c22'; h.fillText(`ошибка положения ${Math.round(err * 100)} см`, m.width / 2, 20);
+}
+
 async function tick() {
   try {
     s = await (await fetch('/state', {signal: AbortSignal.timeout(2000)})).json();
     draw();
+    drawMap();
     $('info').textContent = `робот: ${s.action}   колёса ${s.wheels.join(' / ')}   ` +
       `t=${Math.round(s.t)} с` + (s.quiet ? '   тихие часы' : '');
     $('mode').value = document.activeElement === $('mode') ? $('mode').value : s.mode;

@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import sim
+from mapper import CELL
 from web import HTTPServer
 
 PAGE = Path(__file__).with_name("sim.html")
@@ -84,6 +85,9 @@ class Session:
                 "action": act.state if act else "sleep",
                 "tail": sim.tail_angle(w.stm.tail, w.t), "quiet": w.quiet,
                 "squeak": w.t < self.squeak_until,
+                "map": {"cell": CELL, "pose": [w.mapper.x, w.mapper.y, w.mapper.a],
+                        "cells": [[i, j, v] for (i, j), v in w.mapper.grid.items() if v],
+                        "objects": w.mapper.objects} if w.explore else None,
             }
 
 

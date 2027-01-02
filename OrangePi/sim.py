@@ -15,6 +15,7 @@ from cat_ai import SCENARIOS, CatAI, Obs
 from explore import Explore
 from find_cat import FindCat
 from journal import Journal
+from mapper import PULSE, TOF_ANGLES, TOF_MAX, Mapper
 from play import Play
 from stm32_emu import Robot
 
@@ -97,6 +98,11 @@ class World:
         self.items = [] if items is None else items  # [x, y, название]
         self.journal = Journal(None)
         self.next_frame = 0.0
+        # Шум датчиков - свой генератор, чтобы не менять поведение кота.
+        self.noise = random.Random(seed)
+        self.mapper = Mapper(2.0, 2.0, 0.0)
+        self.slip = [self.noise.uniform(0.97, 1.03) for _ in range(2)]
+        self.ticks, self.drift, self.next_tof = [0.0, 0.0], 0.0, 0.0
         self.ai = (Explore(rng=ai_rng) if explore else Play(rng=ai_rng) if play else FindCat(rng=ai_rng) if find
                    else CatAI(rng=ai_rng, scenario=scenario))
         self.stm = Robot(guard=False, log=lambda s: None)
@@ -115,9 +121,35 @@ class World:
             if (abs(bearing) < FOV / 2 and math.hypot(x - self.x, y - self.y) < 1.5
                     and visible(self.x, self.y, x, y)):
                 zone = "ABCD"[min(3, int(x))] + str(min(3, int(y) + 1))
+                self.mapper.see(name, bearing + self.noise.gauss(0, 0.03),
+                                math.hypot(x - self.x, y - self.y) * self.noise.gauss(1, 0.15))
                 zones.setdefault(zone, []).append([0, 0, 0, 0, 0.9, 0, name])
         for zone, boxes in zones.items():
             self.journal.add(zone, boxes)
+
+    def ray(self, angle):
+        """VL53L0X: ближайшее препятствие в конусе или None."""
+        for n in range(5, int(TOF_MAX / 0.02)):
+            d = n * 0.02
+            if any(blocked(self.x + d * math.cos(self.a + angle + s),
+                           self.y + d * math.sin(self.a + angle + s), 0)
+                   for s in (-0.07, 0.0, 0.07)):
+                return d + self.noise.gauss(0, 0.01 + 0.02 * d)
+        return None
+
+    def sense(self, left, right):
+        """Показания для карты: импульсы энкодеров, курс с уходом нуля, ToF."""
+        pulses = []
+        for i, v in enumerate((left, right)):
+            self.ticks[i] += abs(v) * DT * self.slip[i] / PULSE
+            whole = int(self.ticks[i])
+            self.ticks[i] -= whole
+            pulses.append(math.copysign(whole, v))
+        self.drift += math.radians(0.5) / 60 * DT  # 0,5 градуса в минуту
+        self.mapper.move(*pulses, self.a + self.drift + self.noise.gauss(0, 0.005))
+        if self.t >= self.next_tof:
+            self.next_tof = self.t + 0.1
+            self.mapper.tof([self.ray(a) for a in TOF_ANGLES])
 
     def find(self):
         """Команда "Найди кота": новый поиск, кот и робот остаются на местах."""
@@ -162,6 +194,8 @@ class World:
         v = (left + right) / 2
         x, y = self.x + v * DT * math.cos(a), self.y + v * DT * math.sin(a)
         self.a = wrap(a)
+        if self.explore:
+            self.sense(left, right)
         if not blocked(x, y, R):
             self.x, self.y = x, y
             self.pushing = 0.0
@@ -176,6 +210,7 @@ class World:
             side = "br" if blocked(self.x + R * math.cos(a - 0.5),
                                    self.y + R * math.sin(a - 0.5), 0.05) else "bl"
             self.stm.command(side, ms)
+            self.mapper.bump(-0.5 if side == "br" else 0.5)
             self.stats["удары"] += 1
         if self.explore and self.ai.looking(self.t) and self.t >= self.next_frame:
             self.next_frame = self.t + 0.4  # как у детектора на плате
