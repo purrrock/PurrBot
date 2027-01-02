@@ -88,7 +88,7 @@ class Cat:
 
 class World:
     def __init__(self, seed=None, find=False, play=False, scenario="mouse",
-                 explore=False, items=None):
+                 explore=False, items=None, map_file=None):
         rng = random.Random(seed)
         self.t = 0.0
         self.x, self.y, self.a = 2.0, 2.0, 0.0
@@ -101,6 +101,10 @@ class World:
         # Шум датчиков - свой генератор, чтобы не менять поведение кота.
         self.noise = random.Random(seed)
         self.mapper = Mapper(2.0, 2.0, 0.0)
+        if explore and map_file:
+            self.mapper.load(map_file)
+            # робот стоит там, где его выключили
+            self.x, self.y, self.a = self.mapper.extra.get("robot", (self.x, self.y, self.a))
         self.slip = [self.noise.uniform(0.97, 1.03) for _ in range(2)]
         self.ticks, self.drift, self.next_tof = [0.0, 0.0], 0.0, 0.0
         self.ai = (Explore(rng=ai_rng) if explore else Play(rng=ai_rng) if play else FindCat(rng=ai_rng) if find
@@ -117,17 +121,22 @@ class World:
 
     def look(self):
         """Кадр "камеры": видимые предметы в секторе до 1,5 м, по клеткам 1x1 м."""
-        zones = {}
+        zones, found = {}, []
         for x, y, name in [*self.items, [self.cat.x, self.cat.y, "Cat"]]:
             bearing = wrap(math.atan2(y - self.y, x - self.x) - self.a)
             if (abs(bearing) < FOV / 2 and math.hypot(x - self.x, y - self.y) < 1.5
                     and visible(self.x, self.y, x, y)):
                 zone = "ABCD"[min(3, int(x))] + str(min(3, int(y) + 1))
-                self.mapper.see(name, bearing + self.noise.gauss(0, 0.03),
-                                math.hypot(x - self.x, y - self.y) * self.noise.gauss(1, 0.15))
+                found.append((name, bearing + self.noise.gauss(0, 0.03),
+                                math.hypot(x - self.x, y - self.y) * self.noise.gauss(1, 0.15)))
                 zones.setdefault(zone, []).append([0, 0, 0, 0, 0.9, 0, name])
+        self.mapper.frame(found)
         for zone, boxes in zones.items():
             self.journal.add(zone, boxes)
+
+    def save(self):
+        self.mapper.extra["robot"] = [self.x, self.y, self.a]
+        self.mapper.save()
 
     def ray(self, angle):
         """VL53L0X: ближайшее препятствие в конусе или None."""
@@ -217,6 +226,8 @@ class World:
         if self.explore and self.ai.looking(self.t) and self.t >= self.next_frame:
             self.next_frame = self.t + 0.4  # как у детектора на плате
             self.look()
+        if self.explore and int(self.t / 5) != int((self.t - DT) / 5):
+            self.save()
         before = self.cat.mood
         if self.explore:
             self.cat.mood, self.cat.interest = "sleep", 0.0

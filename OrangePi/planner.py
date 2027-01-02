@@ -4,7 +4,7 @@ import math
 from mapper import CELL
 
 STEP = 2 * CELL            # клетка планировщика, м
-FRESH_S, STALE_S = 60.0, 300.0
+FRESH_S, OLD_S = 60.0, 7 * 86400.0   # за неделю интерес дорастает до неизвестного
 AROUND = [(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
 VIEW = [(i, j) for i in range(-3, 4) for j in range(-3, 4)]
 
@@ -40,7 +40,9 @@ def plan(mapper, now, banned):
             return 0.0                    # за стеной: не доехать
         if c not in seen:
             return 1.0
-        return max(0.0, min(1.0, (now - seen[c] - FRESH_S) / (STALE_S - FRESH_S)))
+        # логарифм: 5 минут, час и сутки заметно различаются
+        age = max(0.0, now - seen[c])
+        return min(1.0, math.log1p(age / FRESH_S) / math.log1p(OLD_S / FRESH_S))
 
     value = {c: interest(c) for c in dist}
     best, goal = 0.0, None

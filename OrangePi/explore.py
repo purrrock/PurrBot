@@ -67,7 +67,7 @@ class Explore(FindCat):
         self.banned = [b for b in self.banned if now - b[0] < 90]
         if self.goal and now - self.goal_since > GOAL_S:
             self._ban(now)
-        goal, self.path = plan(self.mapper, now, [p for _, p in self.banned])
+        goal, self.path = plan(self.mapper, self.mapper.epoch + now, [p for _, p in self.banned])
         if not goal:
             self.side = self.rng.choice((-1, 1))
         if not self.goal or not goal or math.dist(goal, self.goal) > 0.3:

@@ -9,6 +9,7 @@ import sim
 from mapper import CELL
 from web import HTTPServer
 
+MAP_FILE = Path(__file__).with_name("explorer_map.json")
 PAGE = Path(__file__).with_name("sim.html")
 SCENARIO = {"ambush": "ambush", "curious": "curious", "mix": "mix"}
 MODES = ("cat", *SCENARIO, "find", "play", "explore")
@@ -22,9 +23,12 @@ class Session:
         self.restart(mode)
 
     def restart(self, mode):
+        if getattr(self, "world", None) and self.world.explore:
+            self.world.save()
         self.mode = mode
         self.world = sim.World(self.seed, find=mode == "find", play=mode == "play",
                                explore=mode == "explore", items=self.items,
+                               map_file=MAP_FILE,
                                scenario=SCENARIO.get(mode, "mouse"))
         self.squeak_until = 0.0
 

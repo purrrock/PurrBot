@@ -67,3 +67,4 @@ emu.log
 # архивы
 *.zip
 *.7zOrangePi/explorer_log/
+OrangePi/explorer_map.*
