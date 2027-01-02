@@ -10,12 +10,16 @@
 </style>
 <canvas id="c" width="800" height="600"></canvas>
 <div id="info">подключение…</div>
-<select id="mode"><option value="cat">Мышь</option><option value="ambush">Засада</option><option value="curious">Любопытство</option><option value="mix">Все сценарии</option><option value="find">Найди кота</option><option value="play">Игра</option></select>
+<select id="mode"><option value="cat">Мышь</option><option value="ambush">Засада</option><option value="curious">Любопытство</option><option value="mix">Все сценарии</option><option value="find">Найди кота</option><option value="play">Игра</option><option value="explore">Исследователь</option></select>
 <select id="speed"><option value="1">×1</option><option value="4">×4</option><option value="16">×16</option></select>
 <button id="find">Найти кота</button>
 <button id="quiet">Тихие часы</button>
 <button id="again">Заново</button>
-<p>Кота можно таскать пальцем или мышью.</p>
+<input id="name" list="names" value="Sock" style="font:inherit;padding:10px;width:10em">
+<datalist id="names"><option>Sock<option>Toy<option>Mouse<option>Chair<option>Backpack<option>Footwear<option>Bottle<option>Book</datalist>
+<p>Кота и предметы можно таскать пальцем или мышью. В «Исследователе» щелчок по полу кладёт
+предмет с названием из поля, двойной щелчок по предмету убирает его.</p>
+<pre id="log" style="text-align:left;display:inline-block"></pre>
 <script>
 const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
 let s = null, finger = null, sending = false;
@@ -27,7 +31,18 @@ $('find').onclick = () => post({find: 1});
 $('speed').onchange = () => post({speed: +$('speed').value});
 $('quiet').onclick = () => s && post({quiet: !s.quiet});
 
+const point = e => {
+  const b = c.getBoundingClientRect();
+  return [(e.clientX - b.left) / b.width * s.room[0], (1 - (e.clientY - b.top) / b.height) * s.room[1]];
+};
+c.ondblclick = e => s && s.mode === 'explore' && post({delete: point(e)});
+
 async function drag(e) {
+  if (s && s.mode === 'explore') {
+    if (e.pointerId === finger && e.type === 'pointermove') post({move: point(e)});
+    if (e.type === 'pointerdown') post({press: point(e), name: $('name').value.trim()});
+    return;
+  }
   if (e.pointerId !== finger || !s || sending) return;
   const b = c.getBoundingClientRect();
   sending = true;
@@ -64,6 +79,20 @@ function draw() {
   disc(s.cat[0], s.cat[1], 0.15, '#e9a23b');
   g.fillStyle = '#222'; g.textAlign = 'center'; g.font = '22px system-ui';
   g.fillText(`${s.mood} ${Math.round(s.interest * 100)}%`, s.cat[0] * k, Y(s.cat[1] + 0.2));
+  g.font = '16px system-ui';
+  s.items.forEach(([ix, iy, name]) => {
+    disc(ix, iy, 0.04, '#36c');
+    g.fillStyle = '#222'; g.fillText(name, ix * k, Y(iy + 0.08));
+  });
+  if (s.mode === 'explore') {
+    g.strokeStyle = '#0002'; g.lineWidth = 1;
+    for (let i = 0; i < s.room[0]; i++) for (let j = 0; j < s.room[1]; j++) {
+      g.strokeRect(i * k, Y(j + 1), k, k);
+      g.fillStyle = '#0006'; g.fillText('ABCD'[i] + (j + 1), i * k + 16, Y(j + 1) + 18);
+    }
+  }
+  $('log').textContent = s.mode !== 'explore' ? '' : 'Список находок:\n' +
+    s.journal.map(i => `${i.place}  ${i.label} ×${i.count}`).sort().join('\n');
   if (s.squeak) g.fillText('Пи-Пи', x * k, Y(y + 0.22));
 }
 

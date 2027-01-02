@@ -12,7 +12,9 @@ import math
 import random
 
 from cat_ai import SCENARIOS, CatAI, Obs
+from explore import Explore
 from find_cat import FindCat
+from journal import Journal
 from play import Play
 from stm32_emu import Robot
 
@@ -84,13 +86,18 @@ class Cat:
 
 
 class World:
-    def __init__(self, seed=None, find=False, play=False, scenario="mouse"):
+    def __init__(self, seed=None, find=False, play=False, scenario="mouse",
+                 explore=False, items=None):
         rng = random.Random(seed)
         self.t = 0.0
         self.x, self.y, self.a = 2.0, 2.0, 0.0
         self.cat = Cat(rng)
         ai_rng = random.Random(rng.random())
-        self.ai = (Play(rng=ai_rng) if play else FindCat(rng=ai_rng) if find
+        self.explore = explore
+        self.items = [] if items is None else items  # [x, y, название]
+        self.journal = Journal(None)
+        self.next_frame = 0.0
+        self.ai = (Explore(rng=ai_rng) if explore else Play(rng=ai_rng) if play else FindCat(rng=ai_rng) if find
                    else CatAI(rng=ai_rng, scenario=scenario))
         self.stm = Robot(guard=False, log=lambda s: None)
         self.seq = 0
@@ -99,6 +106,18 @@ class World:
         self.pushing = 0.0  # сколько секунд колёса упираются
         self.shown = "sleep"
         self.stats = collections.Counter()
+
+    def look(self):
+        """Кадр "камеры": видимые предметы в секторе до 1,5 м, по клеткам 1x1 м."""
+        zones = {}
+        for x, y, name in [*self.items, [self.cat.x, self.cat.y, "Cat"]]:
+            bearing = wrap(math.atan2(y - self.y, x - self.x) - self.a)
+            if (abs(bearing) < FOV / 2 and math.hypot(x - self.x, y - self.y) < 1.5
+                    and visible(self.x, self.y, x, y)):
+                zone = "ABCD"[min(3, int(x))] + str(min(3, int(y) + 1))
+                zones.setdefault(zone, []).append([0, 0, 0, 0, 0.9, 0, name])
+        for zone, boxes in zones.items():
+            self.journal.add(zone, boxes)
 
     def find(self):
         """Команда "Найди кота": новый поиск, кот и робот остаются на местах."""
@@ -158,8 +177,14 @@ class World:
                                    self.y + R * math.sin(a - 0.5), 0.05) else "bl"
             self.stm.command(side, ms)
             self.stats["удары"] += 1
+        if self.explore and self.ai.looking(self.t) and self.t >= self.next_frame:
+            self.next_frame = self.t + 0.4  # как у детектора на плате
+            self.look()
         before = self.cat.mood
-        self.cat.update(self.t, (self.x, self.y), bool(left or right),
+        if self.explore:
+            self.cat.mood, self.cat.interest = "sleep", 0.0
+        else:
+            self.cat.update(self.t, (self.x, self.y), bool(left or right),
                         bool(self.stm.tail))
         if self.cat.mood == "pounce" and before != "pounce":
             self.stats["прыжки кота"] += 1

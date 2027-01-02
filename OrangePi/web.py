@@ -34,9 +34,9 @@ class Control:
         cmd = msg.get("cmd")
         if cmd == "squeak":
             brain.sound(1)
-        if cmd in ("find", "play") and not msg["stop"]:
+        if cmd in ("find", "play", "explore") and not msg["stop"]:
             self.driver = None
-            (brain.find if cmd == "find" else brain.play)(now)
+            getattr(brain, cmd)(now)
         elif msg["stop"]:
             brain.stop()
             self.driver = None

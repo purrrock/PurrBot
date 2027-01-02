@@ -11,13 +11,16 @@ import signal
 import sys
 import threading
 import time
+from pathlib import Path
 
 import serial
 
 import console
 import service
 from cat_ai import Obs
+from explore import Explore
 from find_cat import FindCat
+from journal import Journal
 from play import Play
 
 STATES = {"sleep": "жду, пока кот шевельнётся", "look": "ищу: смотрю",
@@ -48,6 +51,7 @@ m ЛЕВ ПРАВ [сек]     - скорости колёс -1000..1000
 x или Enter          - стоп
 v ЧИСЛО              - скорость для w s a d
 find                 - найти кота (нужен --camera)
+explore              - исследователь (нужен --camera)
 play                 - игра с котом (нужен --camera)
 p [1-4]              - писк
 t [0-2] [сек]        - хвост: стоп, виляние, рывки
@@ -81,6 +85,7 @@ class Brain:
             self.find_state = "нужны камера и связь с STM32"
             self.log(self.find_state)
             return
+        self.camera.explore = False
         self.finder, self.cat = FindCat(), None
         self.find_state = "ищу кота"
         self.log(self.find_state)
@@ -91,6 +96,32 @@ class Brain:
             self.finder = Play()
             self.find_state = "игра"
             self.log(self.find_state)
+
+    def explore(self, now):
+        self.find(now)
+        if not self.finder:
+            return
+        try:
+            import oiv7
+            if not oiv7.MODEL.exists():
+                raise OSError(f"нет файла {oiv7.MODEL.name}")
+        except (ImportError, OSError) as e:
+            self.finder, self.find_state = None, str(e)
+            self.log(self.find_state)
+            return
+        self.finder, self.find_state = Explore(), "исследую"
+        self.journal = Journal(Path(__file__).with_name("explorer_log"))
+        self.frame_time = 0.0
+        self.camera.explore = True
+
+    def _record(self, now):
+        shot = self.camera.objects
+        if not shot or shot[0] == self.frame_time or not self.finder.looking(shot[0]):
+            return
+        self.frame_time, boxes, frame = shot
+        # Координат у настоящего робота пока нет, поэтому место одно.
+        for item, box in self.journal.add("дом", boxes):
+            self.camera.crop(frame, box, self.journal.folder / f"{item['id']}.jpg")
 
     def wheels(self):
         """Для анимации на странице: заданные, а не измеренные скорости."""
@@ -114,6 +145,8 @@ class Brain:
             self.tail = (proto.TAIL_STILL, now)
 
     def cancel_find(self):
+        if self.camera:
+            self.camera.explore = False
         if self.finder:
             self.finder, self.find_state = None, "режим выключен"
             self._still(0.0)
@@ -143,6 +176,15 @@ class Brain:
             self.sound(1)
         if isinstance(self.finder, Play):
             self.find_state = "игра: " + STATES.get(act.state, act.state)
+            return
+        if isinstance(self.finder, Explore):
+            if act.state != "failed":
+                self._record(now)
+                self.find_state = f"исследую, находок: {len(self.journal.items)}"
+            else:
+                self.log(f"обход закончен, находок: {len(self.journal.items)}")
+                self.cancel_find()
+                self.move = (0, 0, now)
             return
         if act.state in ("found", "failed"):
             self.find_state = "кот найден" if act.state == "found" else "кота не нашёл"
@@ -243,6 +285,8 @@ class Brain:
                 self.wag(mode, float(args[1]) if len(args) > 1 else 3.0, now)
             elif name == "play":
                 self.play(now)
+            elif name == "explore":
+                self.explore(now)
             elif name == "find":
                 self.find(now)
             elif name == "x":

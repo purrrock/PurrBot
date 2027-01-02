@@ -31,13 +31,11 @@ class JournalTest(unittest.TestCase):
         self.feed("спальня", [box("Bed")], 2)
         self.assertEqual(self.j.items, [])
 
-    def test_doubt_edit_reload(self):
+    def test_edit_reload(self):
         self.feed("зал", [box("Bear")])
-        self.assertTrue(self.j.items[0]["doubt"])
         self.j.edit(1, label="игрушечная мышь")
         again = Journal(self.dir.name)
         self.assertEqual(again.items[0]["label"], "игрушечная мышь")
-        self.assertFalse(again.items[0]["doubt"])
 
 
 if __name__ == "__main__":

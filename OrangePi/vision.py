@@ -76,6 +76,9 @@ class Camera:
 
     def __init__(self, source):
         self.detector = Detector()
+        self.explore = False  # True: все 601 класс вместо кота
+        self.objects = None   # (время, рамки, кадр)
+        self.net = None
         self.source = int(source) if source.isdigit() else source
         self.capture = cv2.VideoCapture(self.source)
         if not self.capture.isOpened():
@@ -111,6 +114,9 @@ class Camera:
             if not ok:
                 time.sleep(0.02)
                 continue
+            if self.explore:
+                self._objects(frame)
+                continue
             box = self.detector.find(frame)
             view = draw(frame, box)
             self.jpeg = cv2.imencode(".jpg", view)[1].tobytes()
@@ -118,6 +124,21 @@ class Camera:
                 self.shot = view
                 # Время готовности: на медленной плате кадр иначе сразу "устарел".
                 self.latest = (time.monotonic(), locate(box, frame.shape[1]))
+
+    def _objects(self, frame):
+        import oiv7
+        if self.net is None:
+            self.net = cv2.dnn.readNet(str(oiv7.MODEL))
+        start = time.monotonic()
+        boxes = oiv7.detect(self.net, frame)
+        self.jpeg = cv2.imencode(".jpg", frame)[1].tobytes()
+        self.objects = (start, boxes, frame)  # время съёмки, не готовности
+
+    def crop(self, frame, box, path):
+        x, y, w, h = (int(v) for v in box[:4])
+        part = frame[max(0, y):y + h + 1, max(0, x):x + w + 1]
+        if part.size:
+            cv2.imwrite(str(path), part)
 
     def save(self, path):
         if self.shot is not None:

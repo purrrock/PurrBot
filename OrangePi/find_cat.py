@@ -20,6 +20,8 @@ HOLD_S = 3.0        # дырка между кадрами медленного 
 
 
 class FindCat:
+    give_up, look_s = GIVE_UP_S, LOOK_S
+
     def __init__(self, rng=None):
         self.rng = rng or random.Random()
         self.start = None
@@ -75,7 +77,7 @@ class FindCat:
 
         if self.state in ("found", "failed"):
             pass
-        elif now - self.start > GIVE_UP_S or stall == "stuck":
+        elif now - self.start > self.give_up or stall == "stuck":
             self.enter("failed", now)
         elif stall == "back":
             self.enter("unstick", now, UNSTICK_S)
@@ -101,12 +103,12 @@ class FindCat:
             self.side = -1 if obs.ir & 1 else 1 if obs.ir & 4 else self.rng.choice((-1, 1))
             self.turn(now, 0.6, DODGE_DEG, obs.yaw)
         elif self.state in ("check", "aim"):
-            self.enter("look", now, LOOK_S)
+            self.enter("look", now, self.look_s)
         elif over and self.state == "turn":
-            self.enter("look", now, LOOK_S)
+            self.enter("look", now, self.look_s)
         elif over and self.state == "drive":
             self.steps = 0
-            self.enter("look", now, LOOK_S)
+            self.enter("look", now, self.look_s)
         elif over and self.state == "look":
             self.steps += 1
             if self.steps > STEPS and not obs.ir:

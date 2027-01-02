@@ -82,6 +82,7 @@
 <div id="buttons">
 <button id="find">Найти кота</button>
 <button id="play">Играть</button>
+<button id="explore">Обход</button>
 <button id="squeak">Пи-пи</button>
 <button id="stop">СТОП</button>
 </div>
@@ -115,6 +116,7 @@ $('pad').onpointerup = $('pad').onpointercancel = $('pad').onlostpointercapture 
 $('stop').onpointerdown = () => { stop = true; release(); };
 $('find').onclick = () => { cmd = 'find'; send(); };
 $('play').onclick = () => { cmd = 'play'; send(); };
+$('explore').onclick = () => { cmd = 'explore'; send(); };
 $('squeak').onclick = () => { cmd = 'squeak'; send(); };
 $('speed').oninput = () => $('val').textContent = $('speed').value;
 document.onvisibilitychange = () => { if (document.hidden) release(); };

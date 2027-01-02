@@ -57,7 +57,7 @@ async function load() {
     for (const i of items.filter(i => i.place === place)) {
       const row = el('div', '', m);
       el('img', '', row).src = `/crop/${i.id}.jpg?${i.score}`;
-      const info = el('span', `${i.doubt ? '❓ ' : ''}${i.label} ×${i.count}, ` +
+      const info = el('span', `${i.label} ×${i.count}, ` +
         `${Math.round(i.score * 100)}%, ${i.last} `, row);
       el('button', 'Исправить', info).onclick = () => {
         const label = prompt('Что это?', i.label);

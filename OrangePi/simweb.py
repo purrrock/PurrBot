@@ -10,18 +10,20 @@ from web import HTTPServer
 
 PAGE = Path(__file__).with_name("sim.html")
 SCENARIO = {"ambush": "ambush", "curious": "curious", "mix": "mix"}
-MODES = ("cat", *SCENARIO, "find", "play")
+MODES = ("cat", *SCENARIO, "find", "play", "explore")
 
 
 class Session:
     def __init__(self, mode="cat", seed=None):
         self.lock = threading.Lock()
         self.seed, self.speed = seed, 1
+        self.items, self.grabbed = [], None
         self.restart(mode)
 
     def restart(self, mode):
         self.mode = mode
         self.world = sim.World(self.seed, find=mode == "find", play=mode == "play",
+                               explore=mode == "explore", items=self.items,
                                scenario=SCENARIO.get(mode, "mouse"))
         self.squeak_until = 0.0
 
@@ -44,6 +46,23 @@ class Session:
             if "quiet" in d:
                 self.world.quiet = bool(d["quiet"])
             cat = self.world.cat
+            # Предметы: нажатие берёт ближайший или кладёт новый, тащим, отпускаем.
+            for key in ("press", "move", "delete"):
+                if key not in d:
+                    continue
+                x, y = map(float, d[key])
+                near = next((i for i in self.items
+                             if abs(i[0] - x) + abs(i[1] - y) < 0.15), None)
+                free = not sim.blocked(x, y, 0.03)
+                if key == "delete" and near:
+                    self.items.remove(near)
+                elif key == "press":
+                    self.grabbed = near
+                    if not near and free and len(self.items) < 50:
+                        self.grabbed = [x, y, str(d.get("name") or "Sock")[:30]]
+                        self.items.append(self.grabbed)
+                elif key == "move" and self.grabbed and free:
+                    self.grabbed[:2] = x, y
             if "cat" in d:
                 x, y = map(float, d["cat"])
                 cat.held = True
@@ -60,7 +79,8 @@ class Session:
                 "room": [sim.W, sim.H], "furniture": sim.FURNITURE,
                 "fov": sim.FOV, "r": sim.R, "t": w.t, "mode": self.mode,
                 "robot": [w.x, w.y, w.a], "wheels": w.stm.wheels, "ir": w.ir(),
-                "cat": [c.x, c.y], "mood": c.mood, "interest": c.interest,
+                "cat": [c.x, c.y], "items": self.items, "journal": w.journal.items,
+                "mood": c.mood, "interest": c.interest,
                 "action": act.state if act else "sleep",
                 "tail": sim.tail_angle(w.stm.tail, w.t), "quiet": w.quiet,
                 "squeak": w.t < self.squeak_until,

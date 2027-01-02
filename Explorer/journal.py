@@ -5,13 +5,6 @@ from collections import deque
 from pathlib import Path
 
 WINDOW, NEED = 5, 3   # класс должен быть на 3 кадрах из 5
-# Что обычно бывает дома (названия классов Open Images). Правьте под себя.
-# Остальное не выбрасывается, а помечается как сомнительное.
-HOME = set("""Backpack|Bed|Book|Bookcase|Boot|Bottle|Bowl|Box|Cabinetry|Cat
-Cat furniture|Chair|Clock|Clothing|Coffee cup|Computer keyboard|Computer monitor
-Computer mouse|Couch|Curtain|Desk|Door|Footwear|Handbag|Headphones|Houseplant
-Lamp|Laptop|Mobile phone|Mug|Pillow|Remote control|Shelf|Sock|Table|Television
-Toy|Waste container|Window""".replace("\n", "|").split("|"))
 
 
 class Journal:
@@ -47,7 +40,7 @@ class Journal:
             if item is None:
                 item = {"id": len(self.items) + 1, "place": place, "name": name,
                         "label": name, "score": 0, "count": 0, "first": now,
-                        "doubt": name not in HOME, "hidden": False}
+                        "hidden": False}
                 self.items.append(item)
             item["last"] = now
             item["count"] = max(item["count"], count)
@@ -64,7 +57,7 @@ class Journal:
         for item in self.items:
             if item["id"] == item_id:
                 if label:
-                    item["label"], item["doubt"] = label, False
+                    item["label"] = label
                 if hidden is not None:
                     item["hidden"] = hidden
                 self.save()
