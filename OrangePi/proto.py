@@ -2,7 +2,10 @@
 import re
 from dataclasses import dataclass
 
-MAX_FRAME = 64  # вместе с '$' и '\n'
+MAX_FRAME = 96  # вместе с '$' и '\n'
+# Статус цели в телеметрии (App/Inc/goal.h)
+(GOAL_NONE, GOAL_RUNNING, GOAL_DONE, GOAL_BLOCKED, GOAL_STALL,
+ GOAL_CANCELLED, GOAL_TIMEOUT, GOAL_NO_SENSOR) = range(8)
 # Режимы хвоста, кадр W (App/Inc/tail.h)
 TAIL_STILL, TAIL_WAG, TAIL_FLICK = 0, 1, 2
 
@@ -61,11 +64,14 @@ class Telemetry:
     yaw: int | None = None  # сотые градуса, против часовой плюс; None: нет IMU
     held: int = 0  # пробел в терминале STM32: команды мозга не принимаются
     stall: int = 0  # заклинило колесо: ту же команду STM32 пока не выполняет
+    goal_id: int | None = None  # None: прошивка без команд-целей
+    goal_status: int = 0
+    goal_done: int = 0  # градусы или см со знаком
 
 
 def parse_telemetry(body: str):
     f = body.split(",")
-    if len(f) not in (9, 10, 11, 13, 14, 15) or f[1] != "T":
+    if len(f) not in (9, 10, 11, 13, 14, 15, 18) or f[1] != "T":
         return None
     try:
         imu = []

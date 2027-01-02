@@ -33,6 +33,7 @@ class FindCat:
         self.yaw = None                 # курс на прошлом тике
         self.left_to_turn = None        # рад; None - поворот по времени
         self.stall = Stall()
+        self.turn_no, self.turn_deg = 0, 0
 
     def enter(self, state, now, length=0.0):
         self.state, self.since, self.length = state, now, length
@@ -43,6 +44,8 @@ class FindCat:
         if yaw is not None:
             self.length = TIMEOUT_S
             self.left_to_turn = math.radians(degrees)
+            self.turn_no += 1
+            self.turn_deg = degrees * self.side
 
     def _track(self, now, yaw):
         """Сколько ещё поворачивать: вычитаем пройденное с прошлого тика."""
@@ -71,6 +74,7 @@ class FindCat:
         seen = self.last is not None and now - self.last <= SEEN_S
         self._track(now, obs.yaw)
         over = (now - self.since >= self.length
+                or (obs.turned and self.state == "turn")
                 or (self.left_to_turn is not None and self.left_to_turn <= 0))
 
         stall = self.stall.check(now, obs.stall)
@@ -119,6 +123,8 @@ class FindCat:
         act = Action(state=self.state)
         if self.state in ("turn", "aim") and not (self.state == "aim" and now - self.since >= self.length):
             act.left, act.right = -TURN * self.side, TURN * self.side
+            if self.state == "turn" and self.left_to_turn is not None:
+                act.rotate = (self.turn_no, self.turn_deg)
         elif self.state == "drive":
             act.left = act.right = FWD
         elif self.state == "unstick":

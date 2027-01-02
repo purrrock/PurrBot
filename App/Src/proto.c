@@ -84,6 +84,19 @@ static bool parse(const char *body, msg_t *msg)
         m.type = MSG_TAIL;
         if (!field(&s, 0, 2, &m.tail)) return false;
         break;
+    case 'R':
+        m.type = MSG_TURN;
+        if (!field(&s, 0, 255, &m.id) || !field(&s, -3600, 3600, &m.value)) {
+            return false;
+        }
+        break;
+    case 'D':
+        m.type = MSG_MOVE;
+        if (!field(&s, 0, 255, &m.id) || !field(&s, -9999, 9999, &m.value)
+            || !field(&s, 0, 99, &m.speed)) {
+            return false;
+        }
+        break;
     default:
         return false;
     }

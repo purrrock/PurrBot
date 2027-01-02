@@ -7,6 +7,7 @@
 """
 import argparse
 import math
+import random
 import signal
 import sys
 import threading
@@ -44,11 +45,14 @@ EXIT_OFF = 3        # см. RestartPreventExitStatus в purrbot.service
 # Один и тот же кадр дольше этого не кормим в поиск: иначе шум копится до
 # find_cat.SURE_S. Редкие кадры (раз в 1–3 с) стыкует find_cat.HOLD_S.
 CAT_FRESH_S = 0.5
+GOAL_RESEND_S = 0.5  # повторяем цель, пока STM32 не покажет её номер
 
 MOVES = {"w": (1, 1), "s": (-1, -1), "a": (-1, 1), "d": (1, -1)}
 HELP = """w s a d [сек]        - ехать (по умолчанию 1 с)
 m ЛЕВ ПРАВ [сек]     - скорости колёс -1000..1000
 x или Enter          - стоп
+turn ГРАДУСЫ         - поворот: + против часовой, - по часовой
+go СМ [СМ/С]         - проехать, минус - назад; go 9999 - до препятствия
 v ЧИСЛО              - скорость для w s a d
 find                 - найти кота (нужен --camera)
 explore              - исследователь (нужен --camera)
@@ -69,6 +73,9 @@ class Brain:
         self.seq = 0
         self.speed = 400
         self.move = None  # (left, right, до какого времени)
+        self.goal = random.randrange(256)  # номер последней цели
+        self.pending = None  # (поля кадра, до какого времени повторять)
+        self.rotation = None  # (номер поворота режима, номер цели)
         self.tail = None  # (режим, до какого времени)
         self.next_beat = self.next_motors = self.next_tail = 0.0
         self.telemetry = None
@@ -144,7 +151,27 @@ class Brain:
         if self.tail:
             self.tail = (proto.TAIL_STILL, now)
 
+    def send_goal(self, kind, now, *values):
+        """R или D. Возвращает номер цели."""
+        self.goal = (self.goal + 1) % 256
+        self.pending = ((kind, self.goal, *values), now + GOAL_RESEND_S)
+        self.next_motors = now
+        return self.goal
+
+    def _rotate(self, rotate, now):
+        """Поворот режима поиска отдаём STM32, если прошивка это умеет."""
+        t = self.telemetry
+        if rotate and t.goal_id is not None and t.yaw is not None:
+            if not self.rotation or self.rotation[0] != rotate[0]:
+                self.rotation = (rotate[0], self.send_goal("R", now, rotate[1]))
+        elif self.rotation:
+            # Режим передумал раньше, чем STM32 довернул.
+            if self.pending or t.goal_status == proto.GOAL_RUNNING:
+                self.send_goal("R", now, 0)
+            self.rotation = None
+
     def cancel_find(self):
+        self.rotation = None
         if self.camera:
             self.camera.explore = False
         if self.finder:
@@ -162,12 +189,15 @@ class Brain:
             self._still(now)
             return
         fresh = self.cat and now - self.cat[0] < CAT_FRESH_S
-        act = self.finder.update(now, Obs(cat=self.cat[1] if fresh else None,
+        turned = bool(self.rotation and t.goal_id == self.rotation[1]
+                      and t.goal_status != proto.GOAL_RUNNING)
+        act = self.finder.update(now, Obs(turned=turned, cat=self.cat[1] if fresh else None,
                                           bumper=t.bumpers or (self.hit or 3 if t.source == "B" else 0),
                                           pir=t.pir or 0, ir=t.ir, stall=t.stall,
                                           yaw=None if t.yaw is None
                                           else math.radians(t.yaw / 100)))
         self.move = (act.left, act.right, now + 0.2)
+        self._rotate(act.rotate, now)
         if act.tail:
             self.wag(act.tail, 0.2, now)
         else:
@@ -204,12 +234,13 @@ class Brain:
         clamp = lambda v: max(-1000, min(1000, v))
         duration = max(0.0, min(MAX_DURATION_S, duration))
         self.cancel_find()
+        self.pending = None
         self.move = (clamp(left), clamp(right), now + duration)
         self.next_motors = now
 
     def stop(self):
         self.cancel_find()
-        self.move = self.tail = None
+        self.move = self.tail = self.pending = None
         self.send("S")
         self.send("W", proto.TAIL_STILL)
 
@@ -223,11 +254,14 @@ class Brain:
             self.log("связь с STM32 есть")
         old = self.telemetry
         key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir, x.ir,
-                         x.posture, x.held, x.stall)
+                         x.posture, x.held, x.stall, x.goal_id, x.goal_status)
         if old is None or key(old) != key(t):
             self.log(f"бампер={t.bumpers} авария={t.fault} "
                      f"управляет={t.source} off_req={t.off_req} pir={t.pir} ик={t.ir} "
                      f"положение={t.posture} стоп_из_терминала={t.held} заклинило={t.stall}")
+        if old and t.goal_id is not None and t.goal_status > proto.GOAL_RUNNING \
+                and (old.goal_id, old.goal_status) != (t.goal_id, t.goal_status):
+            self.log(f"цель {t.goal_id}: статус={t.goal_status} сделано={t.goal_done}")
         self.telemetry = t
         # Отъехав, STM32 бампер уже не держит, а source ещё "B".
         if t.bumpers:
@@ -240,7 +274,7 @@ class Brain:
         if self.linked and now - self.last_rx > LINK_LOST_S:
             self.linked = False
             self.cancel_find()
-            self.move = self.tail = None  # после восстановления сами не поедем
+            self.move = self.tail = self.pending = None  # сами потом не поедем
             self.telemetry = None
             self.log("нет телеметрии от STM32")
         if now >= self.next_beat:
@@ -253,7 +287,16 @@ class Brain:
         if self.telemetry and self.telemetry.held:
             self.cancel_find()  # снимут блокировку - сами не поедем
             self.move = None
-        if self.move and now >= self.next_motors:
+        if self.pending:
+            fields, until = self.pending
+            t = self.telemetry
+            if (t and t.goal_id == fields[1]) or now >= until:
+                self.pending = None
+            elif now >= self.next_motors:
+                self.next_motors = now + MOTORS_S
+                self.send(*fields)
+        # Пока поворачивает STM32, M не шлём: ненулевая M отменяет цель.
+        if self.move and not self.rotation and now >= self.next_motors:
             left, right, until = self.move
             if now >= until:
                 # M,0,0, а не S: S остановил бы и пульт, и реакцию на удар
@@ -275,6 +318,16 @@ class Brain:
             if name in MOVES:
                 left, right = (k * self.speed for k in MOVES[name])
                 self.drive(left, right, float(args[0]) if args else 1.0, now)
+            elif name in ("turn", "go"):
+                values = [int(a) for a in args]
+                self.cancel_find()
+                self.move = None
+                if name == "turn":
+                    self.send_goal("R", now, max(-3600, min(3600, values[0])))
+                else:
+                    speed = values[1] if len(values) > 1 else 0
+                    self.send_goal("D", now, max(-9999, min(9999, values[0])),
+                                   max(0, min(99, speed)))
             elif name == "m":
                 duration = float(args[2]) if len(args) > 2 else 1.0
                 self.drive(int(args[0]), int(args[1]), duration, now)

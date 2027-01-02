@@ -6,6 +6,7 @@
 #include "battery.h"
 #include "buzzer.h"
 #include "encoders.h"
+#include "goal.h"
 #include "imu.h"
 #include "inputs.h"
 #include "log.h"
@@ -126,13 +127,16 @@ static void handle(const msg_t *m)
         }
 #endif
         if (m->left != 0 || m->right != 0) {
+            goal_cancel(); /* ручная езда важнее цели */
             safety_drive(SRC_BRAIN, m->left, m->right);
-        } else if (safety_moving() && safety_source() == SRC_BRAIN) {
+        } else if (!goal_active() && safety_moving()
+                   && safety_source() == SRC_BRAIN) {
             safety_stop("brain");
         }
         break;
     case MSG_STOP:
         safety_hold_brain(false); /* "СТОП" на телефоне: хозяин у управления */
+        goal_cancel();
         if (safety_moving() || safety_reacting()) {
             safety_stop("brain");
         }
@@ -149,7 +153,23 @@ static void handle(const msg_t *m)
 #endif
         tail_set(m->tail);
         break;
+    case MSG_TURN:
+    case MSG_MOVE:
+#ifdef PURRBOT_BRAIN_GUARD
+        if (brain_state() != BRAIN_OK) {
+            break;
+        }
+#endif
+        if (m->type == MSG_TURN) {
+            goal_turn((uint8_t)m->id, m->value, true, HAL_GetTick());
+        } else {
+            goal_move((uint8_t)m->id, m->value, m->speed, true, HAL_GetTick());
+        }
+        break;
     case MSG_HEARTBEAT:
+        if (m->state == 1) {
+            goal_heartbeat(HAL_GetTick());
+        }
 #ifdef PURRBOT_BRAIN_GUARD
         brain_heartbeat(m->seq, m->state, HAL_GetTick());
 #endif
@@ -182,7 +202,7 @@ static void send_telemetry(void)
     if (imu_calibrated()) {
         snprintf(yaw, sizeof yaw, "%ld", (long)imu_heading_cdeg());
     }
-    snprintf(body, sizeof body, "%u,T,%u,%u,%u,%lu,%lu,%c,%u,%u,%u,%u,%s,%u,%u",
+    snprintf(body, sizeof body, "%u,T,%u,%u,%u,%lu,%lu,%c,%u,%u,%u,%u,%s,%u,%u,%u,%u,%d",
              (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u,
              (unsigned)battery_mv(),
              (unsigned long)encoders_count(ENC_LEFT),
@@ -190,7 +210,8 @@ static void send_telemetry(void)
              source,
              battery_off_request() ? 1u : 0u,
              inputs_active(IN_PIR) ? 1u : 0u, ir, (unsigned)imu_posture(), yaw,
-             safety_brain_held() ? 1u : 0u, safety_stalled() ? 1u : 0u);
+             safety_brain_held() ? 1u : 0u, safety_stalled() ? 1u : 0u,
+             (unsigned)goal_id(), (unsigned)goal_status(), goal_done());
     size_t len = proto_frame(tx, sizeof tx, body);
     if (len > 0) {
         (void)HAL_UART_Transmit_IT(&huart1, (uint8_t *)tx, (uint16_t)len);

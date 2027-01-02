@@ -51,6 +51,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     App/Src/buzzer.c
     App/Src/clock_fallback.c
     App/Src/encoders.c
+    App/Src/goal.c
     App/Src/imu.c
     App/Src/inputs.c
     App/Src/link.c

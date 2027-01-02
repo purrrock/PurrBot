@@ -17,6 +17,8 @@ jobs:
           ./test_motors
           gcc -Wall -Wextra -Werror -ITests -IApp/Inc Tests/test_safety.c App/Src/safety.c App/Src/tail.c -o test_safety
           ./test_safety
+          gcc -Wall -Wextra -Werror -ITests -IApp/Inc Tests/test_goal.c App/Src/goal.c App/Src/safety.c -o test_goal
+          ./test_goal
           gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_link.c App/Src/proto.c App/Src/brain.c -o test_link
           ./test_link
           gcc -Wall -Wextra -Werror -IApp/Inc Tests/test_imu.c App/Src/imu.c -o test_imu

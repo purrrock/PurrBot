@@ -6,9 +6,10 @@
 #include <stdint.h>
 
 /* Кадры UART Blue Pill <-> Orange Pi, см. Docs/Protocol.md. Без HAL. */
-#define PROTO_MAX_FRAME 64 /* вместе с '$' и '\n' */
+#define PROTO_MAX_FRAME 96 /* вместе с '$' и '\n' */
 
-typedef enum { MSG_MOTORS, MSG_STOP, MSG_HEARTBEAT, MSG_SOUND, MSG_TAIL } msg_type_t;
+typedef enum { MSG_MOTORS, MSG_STOP, MSG_HEARTBEAT, MSG_SOUND, MSG_TAIL,
+               MSG_TURN, MSG_MOVE } msg_type_t;
 
 typedef struct {
     msg_type_t type;
@@ -17,6 +18,9 @@ typedef struct {
     int state;       /* MSG_HEARTBEAT: 1 - работаю, 0 - выключаюсь */
     int sound;       /* MSG_SOUND: 1..4, как команды терминала */
     int tail;        /* MSG_TAIL: 0..2, см. tail.h */
+    int id;          /* MSG_TURN, MSG_MOVE: номер цели 0..255 */
+    int value;       /* градусы (-3600..3600) или см (-9999..9999) */
+    int speed;       /* MSG_MOVE: см/с, 0 - по умолчанию */
 } msg_t;
 
 typedef struct {

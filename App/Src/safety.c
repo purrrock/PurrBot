@@ -99,13 +99,20 @@ static void start(source_t src, int left, int right)
         last_command = HAL_GetTick();
         return;
     }
+    /* Подруливание "мозга" без смены направления в лог не пишем. */
+    bool steer = src == SRC_BRAIN && driving && source == src
+                 && sign(left) == sign(cur_left) && sign(right) == sign(cur_right);
     source = src;
     cur_left = left;
     cur_right = right;
     driving = true;
     fault_seen = false;
     last_command = HAL_GetTick();
-    apply();
+    if (steer) {
+        set_motors();
+    } else {
+        apply();
+    }
 }
 
 void safety_stop(const char *reason)
@@ -139,6 +146,11 @@ static bool obstacle(void)
 {
     return inputs_active(IN_IR_LEFT) || inputs_active(IN_IR_CENTER)
            || inputs_active(IN_IR_RIGHT) || tof_obstacles() != 0u;
+}
+
+bool safety_blocked_ahead(void)
+{
+    return inputs_active(IN_BUMP_LEFT) || inputs_active(IN_BUMP_RIGHT) || obstacle();
 }
 
 bool safety_drive(source_t src, int left, int right)

@@ -96,6 +96,8 @@ class Robot:
         self.stall_block = None  # (знаки команды, время)
         self.yaw = 0      # сотые градуса; None - нет IMU
         self.shown = "boot"
+        self.goal = None  # выполняемая цель: dict
+        self.goal_id = self.goal_status = self.goal_done = 0
 
     def _drive(self, source, wheels, now):
         if self.posture or (self.held and source == "O"):
@@ -116,6 +118,63 @@ class Robot:
             self.stall_block = (signs(self.wheels), now)
             self.stall = 1
         self.stop("заклинило")
+
+    def _goal(self, kind, values, now):
+        """Упрощённый goal.c: 90 град/с и заданная скорость, без выбега."""
+        new_id, value = values[0], values[1]
+        if self.goal_status != proto.GOAL_NONE and new_id == self.goal_id:
+            return
+        self._cancel_goal()
+        self.goal_id, self.goal_done = new_id, 0
+        if not value:
+            self.goal_status = proto.GOAL_DONE
+            return
+        if kind == "R" and self.yaw is None:
+            self.goal_status = proto.GOAL_NO_SENSOR
+            return
+        sign = 1 if value > 0 else -1
+        wheels = (-400 * sign, 400 * sign) if kind == "R" else (400 * sign, 400 * sign)
+        speed = 90 if kind == "R" else (values[2] or 15)
+        self.goal_status = proto.GOAL_RUNNING
+        self.goal = {"kind": kind, "value": value, "speed": speed,
+                     "wheels": wheels, "t": now, "done": 0.0, "yaw": self.yaw}
+        self._goal_update(now)
+
+    def _cancel_goal(self):
+        if self.goal:
+            self.goal, self.goal_status = None, proto.GOAL_CANCELLED
+            if self.source == "O":
+                self.stop("цель отменена")
+
+    def _goal_end(self, status):
+        self.goal, self.goal_status = None, status
+        if self.source == "O":
+            self.stop("цель")
+
+    def _goal_update(self, now):
+        g = self.goal
+        if not g:
+            return
+        if self.source not in (None, "O") or self.posture or self.held:
+            return self._goal_end(proto.GOAL_BLOCKED if self.bump
+                                  else proto.GOAL_CANCELLED)
+        if self.bump:
+            return self._goal_end(proto.GOAL_BLOCKED)
+        if self.stall:
+            return self._goal_end(proto.GOAL_STALL)
+        if self.ir and sum(g["wheels"]) > 0:
+            return self._goal_end(proto.GOAL_BLOCKED)
+        sign = 1 if g["value"] > 0 else -1
+        g["done"] = min(abs(g["value"]),
+                        g["done"] + g["speed"] * (now - g["t"]) / 1000)
+        g["t"] = now
+        self.goal_done = sign * int(g["done"])
+        if g["kind"] == "R":
+            yaw = g["yaw"] + sign * g["done"] * 100
+            self.yaw = round((yaw + 17999) % 36000 - 17999)
+        if g["done"] >= abs(g["value"]):
+            return self._goal_end(proto.GOAL_DONE)
+        self._drive("O", g["wheels"], now)
 
     def _wag(self, mode):
         if mode != self.tail:
@@ -146,18 +205,25 @@ class Robot:
                 self._wag(values[0])
         elif kind == "S" and not values:
             self.held = 0
+            self._cancel_goal()
             self.stop("S от мозга")
+        elif ((kind == "R" and len(values) == 2 and -3600 <= values[1] <= 3600)
+              or (kind == "D" and len(values) == 3 and -9999 <= values[1] <= 9999
+                  and 0 <= values[2] <= 99)) and 0 <= values[0] <= 255:
+            if not self.guard or self.guard.state == "ok":
+                self._goal(kind, values, now)
         elif (kind == "M" and len(values) == 2
               and all(-1000 <= v <= 1000 for v in values)):
             if self.guard and self.guard.state != "ok":
                 return
             if values == [0, 0]:
-                if self.source == "O":
+                if self.source == "O" and not self.goal:
                     self.stop("M,0,0")
             elif not self.bump and self.source in (None, "O"):
                 if self.stall and signs(values) == self.stall_block[0]:
                     return
                 self.stall = 0
+                self._cancel_goal()
                 self._drive("O", tuple(values), now)
 
     def command(self, name, now):
@@ -217,6 +283,7 @@ class Robot:
                 self._drive("B", turn, now)
             elif age >= 200:
                 self._drive("B", (-600, -600), now)
+        self._goal_update(now)
         if self.source == "O" and now - self.last_command >= 500:
             self.stop("нет M 500 мс")
         if self.source == "R" and now - self.last_command >= 5000:
@@ -246,7 +313,8 @@ class Robot:
         body = (f"{self.seq},T,{bumpers},{self.fault},{self.vbat},"
                 f"{self.enc[0]},{self.enc[1]},"
                 f"{source},{self.off_req},{self.pir},{self.ir},"
-                f"{self.posture},{'-' if self.yaw is None else self.yaw},{self.held},{self.stall}")
+                f"{self.posture},{'-' if self.yaw is None else self.yaw},{self.held},{self.stall},"
+                f"{self.goal_id},{self.goal_status},{self.goal_done}")
         self.seq = (self.seq + 1) % 256
         return proto.frame(body)
 

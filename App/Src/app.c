@@ -8,6 +8,7 @@
 #include "buzzer.h"
 #include "clock_fallback.h"
 #include "encoders.h"
+#include "goal.h"
 #include "imu.h"
 #include "inputs.h"
 #include "iwdg.h"
@@ -42,6 +43,7 @@ static uint32_t rnd;
 static bool imu_present;
 static int imu_errors;
 static uint32_t imu_last;
+static uint8_t terminal_goal = 200; /* номера целей из терминала */
 
 static void imu_start(void)
 {
@@ -217,7 +219,7 @@ static void handle_command(int c)
     /* Эхо распознанной команды. */
     if (c == ' ') {
         log_printf("space Ok\r\n");
-    } else if (c != '\0' && strchr("wsadqe+-vpm1234izct", c) != NULL) {
+    } else if (c != '\0' && strchr("wsadqe+-vpm1234izctjlfbg", c) != NULL) {
         log_printf("%c Ok\r\n", c);
     }
 
@@ -228,7 +230,23 @@ static void handle_command(int c)
     case 'd': safety_drive(SRC_TERMINAL, 100, -100); break;
     case 'q': safety_drive(SRC_TERMINAL, 100, 0); break; /* только левый мотор */
     case 'e': safety_drive(SRC_TERMINAL, 0, 100); break; /* только правый мотор */
+    /* Цели: поворот на 90, проезд 30 см, "до препятствия". */
+    case 'j':
+    case 'l':
+        safety_hold_brain(false);
+        goal_turn(++terminal_goal, c == 'j' ? 90 : -90, false, HAL_GetTick());
+        break;
+    case 'f':
+    case 'b':
+        safety_hold_brain(false);
+        goal_move(++terminal_goal, c == 'f' ? 30 : -30, 0, false, HAL_GetTick());
+        break;
+    case 'g':
+        safety_hold_brain(false);
+        goal_move(++terminal_goal, 9999, 0, false, HAL_GetTick());
+        break;
     case ' ':
+        goal_cancel();
         safety_stop("command");
         safety_hold_brain(true);
         break;
@@ -257,7 +275,8 @@ static void handle_command(int c)
         log_printf("unknown command\r\n"
                    "w/s a/d q/e - move, space - stop, +/- - speed, "
                    "v - duty limit, p 1-4 - sounds, m - auto squeak, "
-                   "i - imu, z - zero yaw, c - speed loop, t - tof\r\n");
+                   "i - imu, z - zero yaw, c - speed loop, t - tof, "
+                   "j/l - turn 90, f/b - 30 cm, g - until obstacle\r\n");
         break;
     }
 }
@@ -334,6 +353,7 @@ void app_loop(void)
     safety_update(pressed);
     update_remote();
     link_update();
+    goal_update(HAL_GetTick());
     tail_update();
     update_pir(pressed);
 

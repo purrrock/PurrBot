@@ -21,6 +21,7 @@ class Obs:
     ir: int = 0               # биты: 1 левый, 2 центр, 4 правый
     yaw: float | None = None  # курс с IMU, рад, + влево; None: датчика нет
     stall: int = 0            # STM32: заклинило колесо
+    turned: bool = False  # STM32 закончил заданный поворот
 
 
 @dataclass
@@ -30,6 +31,7 @@ class Action:
     squeak: bool = False
     tail: int = 0             # как в кадре W: 0 стоп, 1 виляние, 2 рывки
     state: str = "sleep"
+    rotate: tuple | None = None  # (номер поворота, градусы; + влево)
 
 
 UNSTICK_S = 0.5      # отъезд после заклинивания
