@@ -52,6 +52,7 @@ HELP = """w s a d [сек]        - ехать (по умолчанию 1 с)
 m ЛЕВ ПРАВ [сек]     - скорости колёс -1000..1000
 x или Enter          - стоп
 turn ГРАДУСЫ         - поворот: + против часовой, - по часовой
+tof                  - расстояния ToF, мм
 go СМ [СМ/С]         - проехать; go 9999 - до препятствия; назад (минус) до 100 см
 v ЧИСЛО              - скорость для w s a d
 find                 - найти кота (нужен --camera)
@@ -73,6 +74,7 @@ class Brain:
         self.seq = 0
         self.speed = 400
         self.move = None  # (left, right, до какого времени)
+        self.bad_version = None  # о какой версии прошивки уже сказали
         self.goal = random.randrange(256)  # номер последней цели
         self.pending = None  # (поля кадра, до какого времени повторять)
         self.rotation = None  # (номер поворота режима, номер цели)
@@ -245,6 +247,12 @@ class Brain:
         self.send("W", proto.TAIL_STILL)
 
     def receive(self, body, now):
+        version = proto.version(body)
+        if version not in (None, proto.VERSION) and version != self.bad_version:
+            self.bad_version = version
+            self.log(f"версия протокола STM32 {version}, а программы "
+                     f"{proto.VERSION}: обновите "
+                     + ("программу" if version > proto.VERSION else "прошивку"))
         t = proto.parse_telemetry(body)
         if t is None:
             return
@@ -252,6 +260,8 @@ class Brain:
         if not self.linked:
             self.linked = True
             self.log("связь с STM32 есть")
+            if t.version is None:
+                self.log("прошивка без номера версии протокола: обновите её")
         old = self.telemetry
         key = lambda x: (x.bumpers, x.fault, x.source, x.off_req, x.pir, x.ir,
                          x.posture, x.held, x.stall, x.goal_id, x.goal_status)
@@ -318,6 +328,10 @@ class Brain:
             if name in MOVES:
                 left, right = (k * self.speed for k in MOVES[name])
                 self.drive(left, right, float(args[0]) if args else 1.0, now)
+            elif name == "tof":
+                mm = self.telemetry.tof if self.telemetry else (None,) * 3
+                self.log("ToF Л/Ц/П, мм: "
+                         + " ".join("-" if v is None else str(v) for v in mm))
             elif name in ("turn", "go"):
                 values = [int(a) for a in args]
                 self.cancel_find()

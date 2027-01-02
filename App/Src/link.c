@@ -177,6 +177,18 @@ static void handle(const msg_t *m)
     }
 }
 
+/* "-" - нет датчика; пусто впереди - TOF_FAR_MM. */
+static void tof_field(char *out, size_t size, tof_id_t id)
+{
+    int mm = tof_mm(id);
+
+    if (!tof_present(id)) {
+        snprintf(out, size, "-");
+    } else {
+        snprintf(out, size, "%d", mm < 0 || mm > TOF_FAR_MM ? TOF_FAR_MM : mm);
+    }
+}
+
 static void send_telemetry(void)
 {
     char body[PROTO_MAX_FRAME];
@@ -202,7 +214,11 @@ static void send_telemetry(void)
     if (imu_calibrated()) {
         snprintf(yaw, sizeof yaw, "%ld", (long)imu_heading_cdeg());
     }
-    snprintf(body, sizeof body, "%u,T,%u,%u,%u,%lu,%lu,%c,%u,%u,%u,%u,%s,%u,%u,%u,%u,%d",
+    char tof[TOF_COUNT][8];
+    for (int i = 0; i < TOF_COUNT; i++) {
+        tof_field(tof[i], sizeof tof[i], (tof_id_t)i);
+    }
+    snprintf(body, sizeof body, "%u,T,%u,%u,%u,%lu,%lu,%c,%u,%u,%u,%u,%s,%u,%u,%u,%u,%d,%d,%s,%s,%s",
              (unsigned)tx_seq++, bumpers, safety_fault() ? 1u : 0u,
              (unsigned)battery_mv(),
              (unsigned long)encoders_count(ENC_LEFT),
@@ -211,7 +227,8 @@ static void send_telemetry(void)
              battery_off_request() ? 1u : 0u,
              inputs_active(IN_PIR) ? 1u : 0u, ir, (unsigned)imu_posture(), yaw,
              safety_brain_held() ? 1u : 0u, safety_stalled() ? 1u : 0u,
-             (unsigned)goal_id(), (unsigned)goal_status(), goal_done());
+             (unsigned)goal_id(), (unsigned)goal_status(), goal_done(),
+             PROTO_VERSION, tof[TOF_LEFT], tof[TOF_CENTER], tof[TOF_RIGHT]);
     size_t len = proto_frame(tx, sizeof tx, body);
     if (len > 0) {
         (void)HAL_UART_Transmit_IT(&huart1, (uint8_t *)tx, (uint16_t)len);

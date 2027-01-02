@@ -49,6 +49,22 @@ class GoalTest(unittest.TestCase):
         self.assertEqual(self.brain.telemetry.goal_status, proto.GOAL_REJECTED)
         self.assertIsNone(self.robot.source)
 
+    def test_tof_and_version(self):
+        self.robot.tof = [350, 2000, None]
+        self.run_for(0.2)
+        t = self.brain.telemetry
+        self.assertEqual((t.version, t.tof), (proto.VERSION, (350, 2000, None)))
+
+    def test_other_version_is_reported_once(self):
+        log = []
+        brain = Brain(lambda data: None, log=log.append)
+        body = "0,T,0,0,0,0,0,-,0,0,0,0,-,0,0,0,0,0,99,1,2,3,4"
+        brain.receive(body, 0.0)
+        brain.receive(body, 0.1)
+        self.assertEqual(len(log), 1)
+        self.assertIn("обновите программу", log[0])
+        self.assertIsNone(brain.telemetry)
+
     def test_search_turns_by_goal(self):
         self.brain.camera = type("Cam", (), {"explore": False})()
         self.brain.find(self.ms / 1000)

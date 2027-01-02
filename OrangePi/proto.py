@@ -2,6 +2,7 @@
 import re
 from dataclasses import dataclass
 
+VERSION = 2  # PROTO_VERSION в App/Inc/proto.h
 MAX_FRAME = 96  # вместе с '$' и '\n'
 # Статус цели в телеметрии (App/Inc/goal.h)
 (GOAL_NONE, GOAL_RUNNING, GOAL_DONE, GOAL_BLOCKED, GOAL_STALL,
@@ -68,17 +69,35 @@ class Telemetry:
     goal_id: int | None = None  # None: прошивка без команд-целей
     goal_status: int = 0
     goal_done: int = 0  # градусы или см со знаком
+    version: int | None = None  # None: прошивка без номера версии
+    # ToF, мм: левый, центр, правый. None: нет датчика; 2000: впереди пусто
+    tof: tuple = (None, None, None)
+
+
+def version(body: str):
+    """Версия протокола из кадра T или None. Поле стоит на своём месте и в
+    будущих версиях, даже если остальной кадр разобрать не получится."""
+    f = body.split(",")
+    if len(f) > 18 and f[1] == "T" and f[18].isdigit():
+        return int(f[18])
+    return None
 
 
 def parse_telemetry(body: str):
     f = body.split(",")
-    if len(f) not in (9, 10, 11, 13, 14, 15, 18) or f[1] != "T":
+    if len(f) not in (9, 10, 11, 13, 14, 15, 18, 22) or f[1] != "T":
         return None
     try:
         imu = []
         if len(f) >= 13:
             imu = [int(f[11]), None if f[12] == "-" else int(f[12])]
+        extra = {}
+        if len(f) == 22:
+            if int(f[18]) != VERSION:
+                return None
+            extra = {"version": VERSION,
+                     "tof": tuple(None if v == "-" else int(v) for v in f[19:])}
         return Telemetry(*map(int, f[2:7]), f[7], int(f[8]),
-                         *map(int, f[9:11]), *imu, *map(int, f[13:]))
+                         *map(int, f[9:11]), *imu, *map(int, f[13:18]), **extra)
     except ValueError:
         return None

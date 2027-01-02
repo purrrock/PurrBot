@@ -7,6 +7,8 @@
 
 /* Кадры UART Blue Pill <-> Orange Pi, см. Docs/Protocol.md. Без HAL. */
 #define PROTO_MAX_FRAME 96 /* вместе с '$' и '\n' */
+/* Менять вместе с OrangePi/proto.py при несовместимом изменении кадров. */
+#define PROTO_VERSION   2
 
 typedef enum { MSG_MOTORS, MSG_STOP, MSG_HEARTBEAT, MSG_SOUND, MSG_TAIL,
                MSG_TURN, MSG_MOVE } msg_type_t;

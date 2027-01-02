@@ -58,6 +58,16 @@ static void test_proto(void)
     assert(feed("$17,H,1*C7\n", &m));
 }
 
+/* Самый длинный кадр T помещается в PROTO_MAX_FRAME. */
+static void test_longest_telemetry(void)
+{
+    char frame[PROTO_MAX_FRAME + 1];
+    const char *body = "255,T,3,1,65535,4294967295,4294967295,O,1,1,7,3,"
+                       "-17999,1,1,255,8,-9999,255,2000,2000,2000";
+
+    assert(proto_frame(frame, sizeof frame, body) > 0);
+}
+
 static uint32_t now;
 static uint8_t seq;
 
@@ -129,6 +139,7 @@ static void test_brain(void)
 int main(void)
 {
     test_proto();
+    test_longest_telemetry();
     test_brain();
     puts("link: OK");
     return 0;

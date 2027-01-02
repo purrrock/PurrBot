@@ -97,6 +97,7 @@ class Robot:
         self.yaw = 0      # сотые градуса; None - нет IMU
         self.shown = "boot"
         self.goal = None  # выполняемая цель: dict
+        self.tof = [2000, 2000, 2000]  # мм; None - нет датчика
         self.goal_id = self.goal_status = self.goal_done = 0
 
     def _drive(self, source, wheels, now):
@@ -317,7 +318,11 @@ class Robot:
                 f"{self.enc[0]},{self.enc[1]},"
                 f"{source},{self.off_req},{self.pir},{self.ir},"
                 f"{self.posture},{'-' if self.yaw is None else self.yaw},{self.held},{self.stall},"
-                f"{self.goal_id},{self.goal_status},{self.goal_done}")
+                f"{self.goal_id},{self.goal_status},{self.goal_done},"
+                f"{proto.VERSION},"
+                + ",".join("-" if mm is None else
+                           str(100 if self.ir & (1 << i) else mm)
+                           for i, mm in enumerate(self.tof)))
         self.seq = (self.seq + 1) % 256
         return proto.frame(body)
 
