@@ -115,6 +115,9 @@ function drawMap() {
   d.objects.forEach(([ox, oy, name]) => {
     h.fillRect(ox * k - 4, Y(oy) - 4, 8, 8); h.fillText(name, ox * k, Y(oy) - 8);
   });
+  if (d.goal) {
+    h.fillStyle = '#e80'; h.beginPath(); h.arc(d.goal[0] * k, Y(d.goal[1]), 7, 0, 7); h.fill();
+  }
   const err = Math.hypot(x - s.robot[0], y - s.robot[1]);
   h.fillStyle = '#c22'; h.fillText(`ошибка положения ${Math.round(err * 100)} см`, m.width / 2, 20);
 }

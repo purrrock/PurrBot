@@ -11,6 +11,7 @@ class MapperTest(unittest.TestCase):
         m.move(10, 10, 0.0)
         self.assertAlmostEqual(m.x, 10 * PULSE)
         m.tof([None, 0.52, None])
+        m.flush()
         self.assertGreater(m.grid[(math.floor((m.x + 0.52) / CELL), 0)], 0)
 
     def test_same_object_merges(self):

@@ -105,6 +105,8 @@ class World:
         self.ticks, self.drift, self.next_tof = [0.0, 0.0], 0.0, 0.0
         self.ai = (Explore(rng=ai_rng) if explore else Play(rng=ai_rng) if play else FindCat(rng=ai_rng) if find
                    else CatAI(rng=ai_rng, scenario=scenario))
+        if explore:
+            self.ai.mapper = self.mapper
         self.stm = Robot(guard=False, log=lambda s: None)
         self.seq = 0
         self.quiet = False
@@ -149,7 +151,7 @@ class World:
         self.mapper.move(*pulses, self.a + self.drift + self.noise.gauss(0, 0.005))
         if self.t >= self.next_tof:
             self.next_tof = self.t + 0.1
-            self.mapper.tof([self.ray(a) for a in TOF_ANGLES])
+            self.mapper.tof([self.ray(a) for a in TOF_ANGLES], self.t)
 
     def find(self):
         """Команда "Найди кота": новый поиск, кот и робот остаются на местах."""

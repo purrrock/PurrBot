@@ -87,7 +87,7 @@ class Session:
                 "squeak": w.t < self.squeak_until,
                 "map": {"cell": CELL, "pose": [w.mapper.x, w.mapper.y, w.mapper.a],
                         "cells": [[i, j, v] for (i, j), v in w.mapper.grid.items() if v],
-                        "objects": w.mapper.objects} if w.explore else None,
+                        "objects": w.mapper.objects, "goal": w.ai.goal if w.explore and hasattr(w.ai, "goal") else None} if w.explore else None,
             }
 
 
